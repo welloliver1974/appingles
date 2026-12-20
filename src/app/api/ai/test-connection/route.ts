@@ -7,5 +7,5 @@ export async function POST(req: Request) {
     const config = await settingsRequestConfig(body, user.id);
     const result = await AIRouter.testConnection(config);
     return Response.json(result.success ? result : { success: false, message: "Falha na conexão. Verifique a chave, o modelo e o provedor." });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/test-connection"); }
 }

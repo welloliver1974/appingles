@@ -141,6 +141,33 @@ test('incomplete provider evaluation returns a recoverable error', async () => {
   } finally { global.fetch = originalFetch; storedConfig = null; }
 });
 
+test('monitoring intake requires same-origin authentication and limits events', async () => {
+  const route = require('../src/app/api/monitoring/events/route.ts');
+  const event = { kind: 'client_error', route: '/talk', name: 'TypeError', fingerprint: '1234abcd' };
+  const request = (origin, body = event) => new Request('https://app.example/api/monitoring/events', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify(body),
+  });
+  const previousOrigin = process.env.APP_ORIGIN;
+  const originalError = console.error;
+  const logs = [];
+  process.env.APP_ORIGIN = 'https://app.example';
+  console.error = line => logs.push(line);
+  try {
+    authenticated = false;
+    assert.equal((await route.POST(request('https://evil.example'))).status, 403);
+    assert.equal((await route.POST(request('https://app.example'))).status, 401);
+    authenticated = true;
+    assert.equal((await route.POST(request('https://app.example', { ...event, name: 'secret' }))).status, 400);
+    for (let i = 0; i < 20; i++) assert.equal((await route.POST(request('https://app.example', { ...event, message: 'private data' }))).status, 204);
+    assert.equal((await route.POST(request('https://app.example'))).status, 429);
+    assert.equal(logs.length, 20);
+    assert.ok(logs.every(line => !line.includes('private data') && !line.includes('test-user')));
+  } finally {
+    console.error = originalError;
+    if (previousOrigin === undefined) delete process.env.APP_ORIGIN; else process.env.APP_ORIGIN = previousOrigin;
+  }
+});
+
 test('service worker keeps private navigation out of cache and preserves other caches', async () => {
   const handlers = {}; const deleted = [];
   const self = { location: { origin: 'https://app.example' }, addEventListener: (name, fn) => handlers[name] = fn, clients: { claim: async () => {} } };

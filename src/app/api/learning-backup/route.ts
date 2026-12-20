@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { normalizeLearningBackup } from "@/lib/learning-backup";
 import { checkOrigin, RequestError } from "@/lib/ai/server-security";
+import { logMonitoringEvent } from "@/lib/monitoring/server";
 
 async function authenticatedClient() {
   const client = await createClient();
@@ -9,6 +10,7 @@ async function authenticatedClient() {
   return { client, user };
 }
 function failure(error: unknown) {
+  if (!(error instanceof RequestError) || error.status >= 500) logMonitoringEvent("backup_failure", "/api/learning-backup", error);
   if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status });
   return Response.json({ error: "Não foi possível processar o backup. Verifique os dados e tente novamente." }, { status: 400 });
 }

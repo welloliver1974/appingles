@@ -142,9 +142,10 @@ Executar `npm ci`, `npm run lint`, `npx tsc --noEmit`, testes adicionados e `npm
 | --- | --- | --- |
 | Auditoria local | Concluída | Leitura, lint, TypeScript e tentativa de build |
 | Correções P0 | Implementadas e migração verificada | Duas credenciais criptografadas e nenhuma na fila antiga. Código enviado no commit `6289a65`. |
-| Correções P1 | Implementadas, validação parcial | Migração verificada por leitura. Usuário confirmou teste manual do aplicativo. Restauração completa ainda precisa de teste. |
-| Melhorias P2 | Implementadas parcialmente | Testes locais e build aprovados. Migração de recompensas e testes em homologação pendentes. |
+| Correções P1 | Implementadas e homologação informada | Migração verificada por leitura. Usuário confirmou os testes restantes, incluindo backup e restauração. |
+| Melhorias P2 | Implementadas e publicadas | Testes locais e build aprovados. Estrutura da migração de recompensas verificada por leitura. Usuário confirmou a homologação. |
+| Monitoramento P3 | Implementado localmente | 20 testes, TypeScript, lint e build aprovados. Publicação e verificação dos logs em produção pendentes. |
 
 ### Atualização P2
 
-Implementação local iniciada. Há testes automatizados para SRS, desafios, avaliação, streaming e reconhecimento simulado. O progresso de lições e as recompensas usam uma nova migração descrita em `RECOMPENSAS_P2_DEPLOY.md`. A migração e os fluxos reais ainda precisam de teste em homologação. A revisão visual e de acessibilidade em navegadores reais permanece pendente.
+Há testes automatizados para SRS, desafios, avaliação, streaming e reconhecimento simulado. A migração de recompensas está disponível no Supabase. O commit `a2a3244` foi publicado na Vercel com build aprovado. O usuário informou que concluiu os testes de conversa, lições e XP, backup, voz, PWA, celular e CI. A confirmação dos fluxos completos é um relato do usuário.

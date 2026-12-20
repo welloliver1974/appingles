@@ -80,7 +80,7 @@ Respond ONLY with a valid, raw JSON object (without markdown code blocks, backti
       throw new RequestError(502, "A avaliação veio incompleta. Tente novamente.");
     }
   } catch (error: unknown) {
-    return aiError(error);
+    return aiError(error, "/api/ai/evaluate");
   }
 }
 

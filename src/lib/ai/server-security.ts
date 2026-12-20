@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { logMonitoringEvent } from "@/lib/monitoring/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { AIProviderConfig, AIProviderType, ChatMessage } from "./types";
@@ -149,7 +150,8 @@ export async function readBody(req: Request): Promise<Record<string, unknown>> {
   } catch { throw new RequestError(400, "JSON inválido."); }
 }
 
-export function aiError(error: unknown) {
+export function aiError(error: unknown, route = "other") {
+  if (!(error instanceof RequestError) || error.status >= 500) logMonitoringEvent("ai_failure", route, error);
   if (error instanceof RequestError) return Response.json({ error: error.message, message: error.message, success: false }, { status: error.status });
   return Response.json({ error: "Falha ao processar a solicitação de IA.", success: false }, { status: 500 });
 }

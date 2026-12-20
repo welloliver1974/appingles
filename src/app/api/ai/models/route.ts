@@ -37,5 +37,5 @@ export async function POST(req: Request) {
       return Response.json({ success: !!onlineModels.length, onlineModels, bestModel: onlineModels[0]?.id, message: onlineModels.length ? "Modelos validados." : "Nenhum modelo respondeu." });
     }
     return Response.json({ success: true, provider: config.provider, models });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/models"); }
 }

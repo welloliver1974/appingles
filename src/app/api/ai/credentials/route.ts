@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     const config = data ? decryptConfig(data.encrypted_config, user.id) : null;
     const safe = config ? { provider: config.provider, model: config.model, baseUrl: config.baseUrl, temperature: config.temperature, maxTokens: config.maxTokens, configured: true } : null;
     return Response.json({ config: safe, legacyAvailable: !!legacy.data }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/credentials"); }
 }
 
 async function save(userId: string, input: unknown) {
@@ -40,7 +40,7 @@ export async function PUT(req: Request) {
     }
     await save(user.id, input);
     return Response.json({ success: true });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/credentials"); }
 }
 
 export async function POST(req: Request) {
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     if (existing.error || existing.data) throw new RequestError(409, "Já existe configuração segura. Salve uma nova chave para substituir a antiga.");
     await save(user.id, data.config);
     return Response.json({ success: true });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/credentials"); }
 }
 
 export async function DELETE(req: Request) {
@@ -67,5 +67,5 @@ export async function DELETE(req: Request) {
     ]);
     if (results.some((r) => r.error)) throw new RequestError(503, "Não foi possível excluir a configuração.");
     return Response.json({ success: true });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/credentials"); }
 }

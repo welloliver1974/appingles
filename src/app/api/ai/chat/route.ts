@@ -1,4 +1,5 @@
 import { AIRouter } from "@/lib/ai/router";
+import { logMonitoringEvent } from "@/lib/monitoring/server";
 import { aiError, loadAIConfig, prepareAIRequest, validateMessages } from "@/lib/ai/server-security";
 
 export async function POST(req: Request) {
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
           } else {
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: next.value })}\n\n`));
           }
-        } catch {
+        } catch (error) {
+          logMonitoringEvent("ai_failure", "/api/ai/chat", error);
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "Falha no provedor de IA." })}\n\n`));
           controller.close();
         }
@@ -35,5 +37,5 @@ export async function POST(req: Request) {
       async cancel() { abort.abort(); await iterator.return?.(); },
     });
     return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
-  } catch (error) { return aiError(error); }
+  } catch (error) { return aiError(error, "/api/ai/chat"); }
 }

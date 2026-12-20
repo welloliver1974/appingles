@@ -5,7 +5,7 @@
 - Código enviado ao GitHub no commit `6289a65`.
 - Migração P0 verificada por leitura. Duas credenciais estavam criptografadas e puderam ser descriptografadas.
 - Migração P1 aplicada pelo usuário e estrutura verificada por leitura. O usuário informou sucesso no teste manual do aplicativo.
-- A restauração completa de backup no Supabase ainda precisa de verificação com conta de teste.
+- O usuário confirmou a conclusão dos testes de backup e restauração na homologação.
 
 ## P2
 
@@ -14,8 +14,21 @@
 - Revisões de vocabulário agora são salvas. Lições e recompensas usam a nova função de banco para evitar bônus duplicados.
 - Modais principais receberam suporte a foco, Escape e navegação por teclado.
 - A abertura de uma lição e o fechamento por Escape foram conferidos no Edge local.
-- A migração de recompensas ainda precisa ser aplicada e testada conforme `RECOMPENSAS_P2_DEPLOY.md`.
+- A tabela e a função da migração de recompensas foram verificadas por leitura no Supabase.
 
-## Próxima verificação
+## Publicação e homologação
 
-Teste em conta de homologação os fluxos de lições, vocabulário, nivelamento e recompensas após recarga. Verifique voz e permissões em navegadores reais, foco dos modais, contraste, zoom e telas pequenas e grandes. Registre os resultados antes de publicar.
+- Commit `a2a3244` publicado em https://app-ingles-sable.vercel.app na Vercel.
+- Build de produção concluído. Página inicial, login, manifesto e proteção de rotas verificados por HTTP. Login e painel abertos no navegador.
+- O usuário informou que concluiu os testes restantes de conversa, lições e XP, backup, voz, PWA, celular e CI. Os resultados foram relatados pelo usuário e não foram reproduzidos integralmente pelo agente.
+
+## P3 — Monitoramento local
+
+- Implementados eventos estruturados de servidor e navegador, com campos limitados e sem mensagens privadas nos eventos personalizados.
+- Adicionado `/api/health` para verificar disponibilidade da aplicação.
+- Os 20 testes, TypeScript, lint e build de produção passaram localmente.
+- As alterações do P3 ainda não foram publicadas. Consulte `MONITORAMENTO_P3.md` para operar os logs e conhecer os limites.
+
+## Próxima etapa
+
+Publicar o P3 após revisão e acompanhar os logs de produção. Escolher as próximas melhorias de produto conforme o uso real.

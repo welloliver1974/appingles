@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import { AlertCircle, RotateCcw, Home } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
+import { reportClientError } from "@/lib/monitoring/client";
 
 export default function DashboardError({
   error,
@@ -13,7 +14,7 @@ export default function DashboardError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Dashboard route error:", error);
+    reportClientError("error_boundary", error);
   }, [error]);
 
   return (
