@@ -144,7 +144,7 @@ Executar `npm ci`, `npm run lint`, `npx tsc --noEmit`, testes adicionados e `npm
 | Correções P0 | Implementadas e migração verificada | Duas credenciais criptografadas e nenhuma na fila antiga. Código enviado no commit `6289a65`. |
 | Correções P1 | Implementadas e homologação informada | Migração verificada por leitura. Usuário confirmou os testes restantes, incluindo backup e restauração. |
 | Melhorias P2 | Implementadas e publicadas | Testes locais e build aprovados. Estrutura da migração de recompensas verificada por leitura. Usuário confirmou a homologação. |
-| Monitoramento P3 | Implementado localmente | 20 testes, TypeScript, lint e build aprovados. Publicação e verificação dos logs em produção pendentes. |
+| Monitoramento P3 | Publicado | Commit `486b1eb` na Vercel. 20 testes, TypeScript, lint e build aprovados. Saúde e login HTTP 200; consulta de logs disponível, sem eventos personalizados no período verificado. |
 
 ### Atualização P2
 

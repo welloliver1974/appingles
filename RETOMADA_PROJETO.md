@@ -27,8 +27,9 @@
 - Implementados eventos estruturados de servidor e navegador, com campos limitados e sem mensagens privadas nos eventos personalizados.
 - Adicionado `/api/health` para verificar disponibilidade da aplicação.
 - Os 20 testes, TypeScript, lint e build de produção passaram localmente.
-- As alterações do P3 ainda não foram publicadas. Consulte `MONITORAMENTO_P3.md` para operar os logs e conhecer os limites.
+- Commit `486b1eb` publicado na Vercel em https://app-ingles-sable.vercel.app. Saúde e login retornaram HTTP 200. A consulta de logs funcionou, sem eventos personalizados no período consultado.
+- Consulte `MONITORAMENTO_P3.md` para operar os logs e conhecer os limites.
 
 ## Próxima etapa
 
-Publicar o P3 após revisão e acompanhar os logs de produção. Escolher as próximas melhorias de produto conforme o uso real.
+Acompanhar os logs de produção e escolher as próximas melhorias de produto conforme o uso real.
