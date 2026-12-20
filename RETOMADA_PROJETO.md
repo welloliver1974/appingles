@@ -32,10 +32,11 @@
 
 ## P4 — Plano de estudos
 
-- Implementado localmente o plano diário com revisões, lições e foco nas notas das avaliações.
+- Publicado o plano diário com revisões, lições e foco nas notas das avaliações no commit `88b62ea`.
 - Criada migração para histórico de notas com acesso por usuário e suporte no backup.
 - Migração aplicada no Supabase App Ingles. Tabela, RLS, duas políticas e função de restauração verificadas por consulta.
 - Consulte `PLANO_ESTUDOS_P4.md` para a ordem de publicação e homologação.
+- Deploy Vercel pronto em https://app-ingles-sable.vercel.app. Saúde e login verificados por HTTP. Homologação autenticada do plano e do backup ainda pendente.
 
 ## Próxima etapa
 

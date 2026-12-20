@@ -8,7 +8,7 @@ As notas são estimativas da avaliação por IA. O histórico guarda apenas nív
 
 1. Verifique se as migrações P0 a P2 estão aplicadas no Supabase.
 2. A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto App Ingles. A tabela, RLS, duas políticas e a função de restauração foram verificadas por consulta.
-3. Publique o app e finalize uma conversa com avaliação em uma conta de teste.
+3. O commit `88b62ea` foi publicado na Vercel. Finalize uma conversa com avaliação em uma conta de teste.
 4. Volte ao painel e confira as notas, a recomendação, os links e a exportação e restauração do backup.
 
 Sem a migração, o painel informa que o histórico está indisponível e usa os demais dados. O backup exige a nova migração.
