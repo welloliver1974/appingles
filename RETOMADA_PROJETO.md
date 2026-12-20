@@ -30,6 +30,13 @@
 - Commit `486b1eb` publicado na Vercel em https://app-ingles-sable.vercel.app. Saúde e login retornaram HTTP 200. A consulta de logs funcionou, sem eventos personalizados no período consultado.
 - Consulte `MONITORAMENTO_P3.md` para operar os logs e conhecer os limites.
 
+## P4 — Plano de estudos
+
+- Implementado localmente o plano diário com revisões, lições e foco nas notas das avaliações.
+- Criada migração para histórico de notas com acesso por usuário e suporte no backup.
+- Migração aplicada no Supabase App Ingles. Tabela, RLS, duas políticas e função de restauração verificadas por consulta.
+- Consulte `PLANO_ESTUDOS_P4.md` para a ordem de publicação e homologação.
+
 ## Próxima etapa
 
 Acompanhar os logs de produção e escolher as próximas melhorias de produto conforme o uso real.

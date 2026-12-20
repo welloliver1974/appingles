@@ -374,6 +374,7 @@ export default function TalkPage() {
       const reportData = await res.json();
       setEvaluationReport(reportData);
       setIsReportModalOpen(true);
+      if (reportData.historySaved === false) setHintMessage("Avaliação exibida, mas não foi possível salvar as notas no histórico.");
       confetti({
         particleCount: 50,
         spread: 70,

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { MissionCard } from "@/components/dashboard/MissionCard";
+import { PersonalizedStudyPlan } from "@/components/dashboard/PersonalizedStudyPlan";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { EnglishRadar } from "@/components/dashboard/EnglishRadar";
 import { FlashcardModal } from "@/components/vocabulary/FlashcardModal";
@@ -279,7 +279,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Main Adaptive Mission Card */}
-      <MissionCard targetLevel={level} />
+      <PersonalizedStudyPlan />
 
       {/* 2-Column Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -25,6 +25,15 @@ test('rejects invalid backups before any database operation', () => {
     assert.throws(() => normalizeLearningBackup(input));
   }
 });
+
+test('backs up assessment scores without accepting ownership or invalid grades', () => {
+  const assessment = { user_id: 'other', cefr_level: 'B1', overall_score: 8, fluency_score: 7,
+    vocabulary_score: 8, grammar_score: 6.5, naturalness_score: 8, created_at: '2026-12-20T00:00:00Z' };
+  const backup = normalizeLearningBackup({ version: '2.0.0', vocabulary: [], assessments: [assessment] });
+  assert.equal(backup.assessments[0].grammar_score, 6.5);
+  assert.ok(!('user_id' in backup.assessments[0]));
+  assert.throws(() => normalizeLearningBackup({ version: '2.0.0', vocabulary: [], assessments: [{ ...assessment, grammar_score: 11 }] }));
+});
 test('only permits internal redirect paths', () => {
   for (const value of ['https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example']) assert.equal(safeNextPath(value), '/dashboard');
   assert.equal(safeNextPath('/test?onboarding=true'), '/test?onboarding=true');

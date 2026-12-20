@@ -34,7 +34,8 @@ function date(value: unknown) {
 export function normalizeLearningBackup(input: unknown) {
   const b = record(input);
   if (!["1.0.0", "2.0.0"].includes(String(b.version)) || !Array.isArray(b.vocabulary) || b.vocabulary.length > 2000 ||
-      (b.lessons != null && (!Array.isArray(b.lessons) || b.lessons.length > 2000))) throw new Error("Versão ou tamanho de backup inválido.");
+      (b.lessons != null && (!Array.isArray(b.lessons) || b.lessons.length > 2000)) ||
+      (b.assessments != null && (!Array.isArray(b.assessments) || b.assessments.length > 2000))) throw new Error("Versão ou tamanho de backup inválido.");
   const p = b.profile ? record(b.profile) : b.user ? record(b.user) : null;
   const profile = p ? {
     full_name: text(p.full_name ?? p.fullName, 200),
@@ -68,5 +69,17 @@ export function normalizeLearningBackup(input: unknown) {
     return { lesson_id: text(l.lesson_id, 200, true), level_category: text(l.level_category, 80) || "B1",
       is_completed: l.is_completed ?? true, xp_earned: number(l.xp_earned, 50, 0, 100000), completed_at: date(l.completed_at) };
   });
-  return { profile, vocabulary, lessons };
+  const assessments = ((b.assessments || []) as unknown[]).map((value) => {
+    const a = record(value);
+    const requiredScore = (score: unknown) => {
+      if (score == null) throw new Error("Nota ausente no backup.");
+      return number(score, 1, 1, 10, false);
+    };
+    const createdAt = date(a.created_at);
+    if (!createdAt) throw new Error("Data de avaliação ausente no backup.");
+    return { cefr_level: choice(a.cefr_level, levels, "B1"), overall_score: requiredScore(a.overall_score),
+      fluency_score: requiredScore(a.fluency_score), vocabulary_score: requiredScore(a.vocabulary_score),
+      grammar_score: requiredScore(a.grammar_score), naturalness_score: requiredScore(a.naturalness_score), created_at: createdAt };
+  });
+  return { profile, vocabulary, lessons, assessments };
 }

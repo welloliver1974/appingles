@@ -14,11 +14,15 @@ require.extensions['.ts'] = (mod, filename) => {
 let authenticated = false;
 let allowed = true;
 let storedConfig = null;
+let savedAssessment = null;
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake-service-key';
 const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
-  if (request === '@/lib/supabase/server') return { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: authenticated ? { id: 'test-user' } : null }, error: null }) } }) };
+  if (request === '@/lib/supabase/server') return { createClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: authenticated ? { id: 'test-user' } : null }, error: null }) },
+    from: (table) => ({ insert: async (row) => { savedAssessment = { table, row }; return { error: null }; } }),
+  }) };
   if (request === '@supabase/supabase-js') return { createClient: () => ({
     rpc: async () => ({ data: allowed, error: null }),
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: storedConfig, error: null }) }) }) }),
@@ -118,7 +122,12 @@ test('streaming, evaluation and provider checks work with simulated responses', 
     const chat = await require('../src/app/api/ai/chat/route.ts').POST(request({ messages: [{ role: 'user', content: 'Hello' }] }));
     assert.match(await chat.text(), /Hi/);
     const evaluation = await require('../src/app/api/ai/evaluate/route.ts').POST(request({ messages: [{ role: 'user', content: 'Hello' }] }));
-    assert.equal((await evaluation.json()).overallScore, 8);
+    const report = await evaluation.json();
+    assert.equal(report.overallScore, 8);
+    assert.equal(report.historySaved, true);
+    assert.equal(savedAssessment.table, 'practice_assessments');
+    assert.equal(savedAssessment.row.user_id, 'test-user');
+    assert.equal(savedAssessment.row.grammar_score, 8);
     const models = await require('../src/app/api/ai/models/route.ts').POST(request(config));
     assert.equal((await models.json()).models[0].id, 'test-model');
     const connection = await require('../src/app/api/ai/test-connection/route.ts').POST(request(config));

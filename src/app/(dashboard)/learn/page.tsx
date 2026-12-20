@@ -21,6 +21,7 @@ import { WritingModal } from "@/components/learn/WritingModal";
 import { LEVEL_METADATA, CURRICULUM_LESSONS } from "@/lib/curriculum-data";
 import { LevelCategory, Lesson } from "@/types/curriculum";
 import { CEFRLevel } from "@/types/profile";
+import { lessonLevel } from "@/lib/study-plan";
 
 export default function LearnPage() {
   const [selectedLevel, setSelectedLevel] = useState<LevelCategory>("B1");
@@ -36,6 +37,13 @@ export default function LearnPage() {
   useEffect(() => {
     let active = true;
     async function loadProgress() {
+      const params = new URLSearchParams(window.location.search);
+      const requestedLevel = params.get("level");
+      const requestedLesson = CURRICULUM_LESSONS.find((lesson) => lesson.id === params.get("lesson") && lesson.level === requestedLevel);
+      if (requestedLevel && requestedLevel !== "EXAM_PREP" && lessonLevel(requestedLevel) === requestedLevel) {
+        if (active) setSelectedLevel(lessonLevel(requestedLevel));
+        if (active && requestedLesson) setActiveLesson(requestedLesson);
+      }
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;

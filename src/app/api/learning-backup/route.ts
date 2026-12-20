@@ -38,13 +38,24 @@ export async function GET() {
       }
       throw new RequestError(413, "As lições excedem o limite de 2000 itens.");
     }
-    const [profile, vocabulary, lessons] = await Promise.all([
+    async function loadAssessments() {
+      const rows: unknown[] = [];
+      for (let offset = 0; offset < 2000; offset += 500) {
+        const result = await client.from("practice_assessments").select("cefr_level,overall_score,fluency_score,vocabulary_score,grammar_score,naturalness_score,created_at", { count: "exact" })
+          .eq("user_id", user.id).order("created_at").range(offset, offset + 499);
+        if (result.error) throw new RequestError(503, "Falha ao consultar as avaliações do backup.");
+        rows.push(...(result.data || []));
+        if (rows.length >= (result.count ?? 0)) return rows;
+      }
+      throw new RequestError(413, "As avaliações excedem o limite de 2000 itens.");
+    }
+    const [profile, vocabulary, lessons, assessments] = await Promise.all([
       client.from("profiles").select("full_name,cefr_level,target_level,daily_goal_minutes,preferred_persona,xp_points,streak_days,last_activity_date").eq("id", user.id).single(),
-      loadVocabulary(), loadLessons(),
+      loadVocabulary(), loadLessons(), loadAssessments(),
     ]);
     if (profile.error) throw new RequestError(503, "Falha ao consultar o perfil do backup.");
     return Response.json({ version: "2.0.0", exportedAt: new Date().toISOString(), profile: profile.data,
-      vocabulary, lessons }, { headers: { "Cache-Control": "no-store" } });
+      vocabulary, lessons, assessments }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return failure(error); }
 }
 
@@ -57,7 +68,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 4000000) throw new RequestError(413, "Backup muito grande.");
     const backup = normalizeLearningBackup(JSON.parse(raw));
-    const { error } = await client.rpc("restore_learning_backup", { p_backup: backup });
+    const { error } = await client.rpc("restore_learning_backup_with_assessments", { p_backup: backup });
     if (error) throw new RequestError(503, "A restauração falhou. Nenhuma alteração foi aplicada. Verifique a migração do banco.");
     return Response.json({ success: true });
   } catch (error) { return failure(error); }

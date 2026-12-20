@@ -14,7 +14,7 @@ Faça uma requisição GET a `/api/health`. A resposta esperada é HTTP 200 com 
 
 - O limite de eventos do navegador é local a cada instância e pode variar entre instâncias da Vercel.
 - Erros do navegador antes do login ou sem conexão podem não chegar ao servidor.
-- A retenção dos logs depende do plano e das configurações da Vercel. Alertas automáticos e exportação de logs ainda não estão configurados.
+- A retenção dos logs depende do plano e das configurações da Vercel. A verificação automática de disponibilidade usa GitHub Actions. A exportação de logs ainda não está configurada.
 - Se `APP_ORIGIN` estiver definido, ele deve corresponder à origem usada pelo navegador para enviar eventos.
 
 ## Verificação automática de disponibilidade

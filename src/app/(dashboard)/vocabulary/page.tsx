@@ -45,6 +45,7 @@ export default function VocabularyPage() {
 
   // Modals
   const [isFlashcardOpen, setIsFlashcardOpen] = useState(false);
+  const [dueReviewIds, setDueReviewIds] = useState<string[] | null>(null);
   const [isAddWordOpen, setIsAddWordOpen] = useState(false);
 
   const handleRate = async (item: VocabularyItem, rating: number) => {
@@ -82,6 +83,17 @@ export default function VocabularyPage() {
               status: d.status || "learning",
             }));
             setItems(mappedItems);
+            if (new URLSearchParams(window.location.search).get("review") === "due") {
+              const now = Date.now();
+              const dueIds = mappedItems.filter((item) => {
+                const date = item.nextReviewDate ? Date.parse(item.nextReviewDate) : 0;
+                return !Number.isFinite(date) || date <= now;
+              }).map((item) => item.id);
+              if (dueIds.length) {
+                setDueReviewIds(dueIds);
+                setIsFlashcardOpen(true);
+              }
+            }
             return;
           }
         }
@@ -336,8 +348,8 @@ export default function VocabularyPage() {
       <FlashcardModal
         onRate={handleRate}
         isOpen={isFlashcardOpen}
-        onClose={() => setIsFlashcardOpen(false)}
-        items={filteredItems.length > 0 ? filteredItems : items}
+        onClose={() => { setIsFlashcardOpen(false); setDueReviewIds(null); }}
+        items={dueReviewIds ? items.filter((item) => dueReviewIds.includes(item.id)) : filteredItems.length > 0 ? filteredItems : items}
       />
 
       <AddWordModal

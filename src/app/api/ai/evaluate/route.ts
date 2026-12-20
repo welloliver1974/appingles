@@ -3,6 +3,9 @@ import { aiError, loadAIConfig, prepareAIRequest, RequestError, validateMessages
 import { parseEvaluationReport } from "@/lib/ai/evaluation-report";
 import { AIRouter } from "@/lib/ai/router";
 import { ChatMessage } from "@/lib/ai/types";
+import { createClient } from "@/lib/supabase/server";
+import { assessmentRow } from "@/lib/study-plan";
+import { logMonitoringEvent } from "@/lib/monitoring/server";
 
 export async function POST(req: Request) {
   try {
@@ -75,7 +78,17 @@ Respond ONLY with a valid, raw JSON object (without markdown code blocks, backti
     }
 
     try {
-      return NextResponse.json(parseEvaluationReport(cleanJson));
+      const report = parseEvaluationReport(cleanJson);
+      let historySaved = false;
+      try {
+        const supabase = await createClient();
+        const { error } = await supabase.from("practice_assessments").insert(assessmentRow(user.id, report));
+        if (error) throw error;
+        historySaved = true;
+      } catch (error) {
+        logMonitoringEvent("ai_failure", "/api/ai/evaluate", error);
+      }
+      return NextResponse.json({ ...report, historySaved });
     } catch {
       throw new RequestError(502, "A avaliação veio incompleta. Tente novamente.");
     }
