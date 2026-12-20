@@ -154,8 +154,6 @@ export function WritingModal({ isOpen, onClose, initialLevel = "B1" }: WritingMo
 
     try {
       // 1. Resolve AI provider config from local cache / Supabase
-      const savedConfig = localStorage.getItem("english-lab-ai-config");
-      const clientConfig = savedConfig ? JSON.parse(savedConfig) : undefined;
 
       const evaluationPrompt = `
 You are a senior Cambridge/IELTS English Writing Assessor.
@@ -200,10 +198,10 @@ Evaluate strictly and return a JSON object without markdown code blocks, backtic
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: [
-            { role: "system", content: "You are a professional CEFR Writing Examiner that strictly returns raw JSON." },
+            { role: "user", content: "You are a professional CEFR Writing Examiner that strictly returns raw JSON." },
             { role: "user", content: evaluationPrompt },
           ],
-          providerConfig: clientConfig,
+
         }),
       });
 
@@ -282,21 +280,23 @@ Evaluate strictly and return a JSON object without markdown code blocks, backtic
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from("user_vocabulary").insert({
+      if (!user) throw new Error("Sessão inválida.");
+      {
+        const { error } = await supabase.from("user_vocabulary").insert({
           user_id: user.id,
           word: vocab.word,
           phonetic_ipa: vocab.phoneticIpa,
-          part_of_speech: "phrase",
+          part_of_speech: vocab.word.includes(" ") ? "idiom" : "noun",
           cefr_level: selectedPrompt.level,
           translation_pt: vocab.translationPt,
           example_sentence: vocab.exampleEn,
           status: "learning",
         });
+        if (error) throw new Error("Falha ao salvar vocabulário.");
       }
       setSavedWords((prev) => ({ ...prev, [vocab.word]: true }));
     } catch (err) {
-      console.error("Save vocab error:", err);
+      alert(err instanceof Error ? err.message : "Falha ao salvar vocabulário.");
     }
   };
 
@@ -454,8 +454,8 @@ Evaluate strictly and return a JSON object without markdown code blocks, backtic
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                   {result.sentenceCorrections.map((corr, idx) => (
                     <div key={idx} className="p-3 rounded-xl bg-[#14141e] border border-white/10 space-y-1 text-xs">
-                      <div className="text-red-300 line-through">"{corr.original}"</div>
-                      <div className="text-emerald-300 font-semibold">✓ "{corr.suggested}"</div>
+                      <div className="text-red-300 line-through">&quot;{corr.original}&quot;</div>
+                      <div className="text-emerald-300 font-semibold">✓ &quot;{corr.suggested}&quot;</div>
                       <div className="text-[11px] text-zinc-400 italic font-normal">{corr.explanationPt}</div>
                     </div>
                   ))}

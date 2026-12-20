@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { MissionCard } from "@/components/dashboard/MissionCard";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { EnglishRadar } from "@/components/dashboard/EnglishRadar";
@@ -25,7 +25,7 @@ import {
   getDailyChallenge,
   isDailyChallengeCompleted,
   markDailyChallengeCompleted,
-  DailyChallenge,
+  subscribeToDailyChallenges,
 } from "@/lib/daily-challenge";
 import confetti from "canvas-confetti";
 import Link from "next/link";
@@ -42,7 +42,7 @@ interface DBVocabItem {
   repetition_count?: number;
   interval_days?: number;
   ease_factor?: number;
-  next_review_date?: string;
+  next_review_at?: string;
   status?: "new" | "learning" | "reviewing" | "active" | "mastered" | "difficult";
 }
 
@@ -63,19 +63,16 @@ export default function DashboardPage() {
     writing: 74,
   });
 
-  const [challenge, setChallenge] = useState<DailyChallenge>(() => getDailyChallenge("B1+"));
-  const [isChallengeDone, setIsChallengeDone] = useState(false);
-
-  useEffect(() => {
-    const cur = getDailyChallenge(level);
-    setChallenge(cur);
-    setIsChallengeDone(isDailyChallengeCompleted(cur.id));
-  }, [level]);
+  const challenge = useMemo(() => getDailyChallenge(level), [level]);
+  const isChallengeDone = useSyncExternalStore(
+    subscribeToDailyChallenges,
+    () => isDailyChallengeCompleted(challenge.id),
+    () => false,
+  );
 
   const handleCompleteChallenge = async () => {
     if (isChallengeDone) return;
     markDailyChallengeCompleted(challenge.id);
-    setIsChallengeDone(true);
     setUserXp((prev) => prev + challenge.xpReward);
 
     confetti({
@@ -140,7 +137,7 @@ export default function DashboardPage() {
               repetitionCount: v.repetition_count || 0,
               intervalDays: v.interval_days || 1,
               easeFactor: Number(v.ease_factor) || 2.5,
-              nextReviewDate: v.next_review_date || new Date().toISOString(),
+              nextReviewDate: v.next_review_at || new Date().toISOString(),
               status: v.status || "learning",
             }));
             setSrsItems(mappedVocab);

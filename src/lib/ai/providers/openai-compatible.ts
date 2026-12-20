@@ -1,4 +1,5 @@
 import { AIProvider, AIProviderConfig, ChatRequest, ChatResponse } from "../types";
+import { fetchAI } from "../fetch";
 
 export class OpenAICompatibleProvider implements AIProvider {
   private getBaseUrl(config: AIProviderConfig): string {
@@ -44,7 +45,7 @@ export class OpenAICompatibleProvider implements AIProvider {
     const headers = this.getHeaders(config);
 
     const candidateModels = [config.model || (config.provider === "groq" ? "llama-3.3-70b-versatile" : "meta-llama/llama-3.3-70b-instruct")];
-    if (config.provider === "nvidia") {
+    if (!request.noFallback && config.provider === "nvidia") {
       const nvidiaFallbacks = [
         "meta/llama-3.1-70b-instruct",
         "mistralai/mistral-large-2-instruct",
@@ -54,7 +55,7 @@ export class OpenAICompatibleProvider implements AIProvider {
       for (const m of nvidiaFallbacks) {
         if (!candidateModels.includes(m)) candidateModels.push(m);
       }
-    } else if (config.provider === "groq") {
+    } else if (!request.noFallback && config.provider === "groq") {
       const groqFallbacks = [
         "llama-3.3-70b-versatile",
         "llama-3.1-70b-versatile",
@@ -78,11 +79,11 @@ export class OpenAICompatibleProvider implements AIProvider {
       };
 
       try {
-        const response = await fetch(`${baseUrl}/chat/completions`, {
+        const response = await fetchAI(`${baseUrl}/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify(payload),
-        });
+        }, request.signal);
 
         if (response.ok) {
           const data = await response.json();
@@ -129,7 +130,7 @@ export class OpenAICompatibleProvider implements AIProvider {
     const headers = this.getHeaders(config);
 
     const candidateModels = [config.model || (config.provider === "groq" ? "llama-3.3-70b-versatile" : "meta-llama/llama-3.3-70b-instruct")];
-    if (config.provider === "nvidia") {
+    if (!request.noFallback && config.provider === "nvidia") {
       const nvidiaFallbacks = [
         "meta/llama-3.1-70b-instruct",
         "mistralai/mistral-large-2-instruct",
@@ -139,7 +140,7 @@ export class OpenAICompatibleProvider implements AIProvider {
       for (const m of nvidiaFallbacks) {
         if (!candidateModels.includes(m)) candidateModels.push(m);
       }
-    } else if (config.provider === "groq") {
+    } else if (!request.noFallback && config.provider === "groq") {
       const groqFallbacks = [
         "llama-3.3-70b-versatile",
         "llama-3.1-70b-versatile",
@@ -165,11 +166,11 @@ export class OpenAICompatibleProvider implements AIProvider {
       };
 
       try {
-        const response = await fetch(`${baseUrl}/chat/completions`, {
+        const response = await fetchAI(`${baseUrl}/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify(payload),
-        });
+        }, request.signal);
 
         if (response.ok && response.body) {
           activeResponse = response;
@@ -234,6 +235,7 @@ export class OpenAICompatibleProvider implements AIProvider {
         {
           messages: [{ role: "user", content: "Hello! Reply with 1 word." }],
           maxTokens: 5,
+          noFallback: true,
         },
         config
       );

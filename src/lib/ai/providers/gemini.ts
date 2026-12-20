@@ -1,10 +1,10 @@
 import { AIProvider, AIProviderConfig, ChatRequest, ChatResponse } from "../types";
+import { fetchAI } from "../fetch";
 
 export class GeminiProvider implements AIProvider {
   private getEndpoint(config: AIProviderConfig): string {
     const model = config.model || "gemini-2.0-flash";
-    const apiKey = config.apiKey || "";
-    return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   }
 
   async chat(request: ChatRequest, config: AIProviderConfig): Promise<ChatResponse> {
@@ -45,11 +45,11 @@ export class GeminiProvider implements AIProvider {
       };
     }
 
-    const response = await fetch(endpoint, {
+    const response = await fetchAI(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": config.apiKey || "" },
       body: JSON.stringify(payload),
-    });
+    }, request.signal);
 
     if (!response.ok) {
       const errorText = await response.text();

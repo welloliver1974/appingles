@@ -26,6 +26,12 @@ jobs:
       - name: TypeScript Check
         run: npx tsc --noEmit
 
+      - name: Lint
+        run: npm run lint
+
+      - name: Automated Tests
+        run: npm test
+
       - name: Next.js Production Build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}

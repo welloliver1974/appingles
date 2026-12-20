@@ -41,9 +41,12 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
 
   useEffect(() => {
     if (isOpen) {
-      setQuery("");
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const timer = setTimeout(() => {
+        setQuery("");
+        setSelectedIndex(0);
+        inputRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
@@ -285,7 +288,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           ) : (
             <div className="p-8 text-center space-y-2">
               <Search className="w-8 h-8 text-zinc-600 mx-auto" />
-              <p className="text-xs text-zinc-400">Nenhum resultado encontrado para "{query}".</p>
+              <p className="text-xs text-zinc-400">Nenhum resultado encontrado para &quot;{query}&quot;.</p>
             </div>
           )}
         </div>

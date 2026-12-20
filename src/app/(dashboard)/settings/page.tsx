@@ -31,22 +31,7 @@ import { CEFRLevel, SkillRadarData } from "@/types/profile";
 import { createClient } from "@/lib/supabase/client";
 import { saveVoicePreferences, loadVoicePreferences, playPronunciation } from "@/lib/audio";
 import { FluencyReportModal } from "@/components/settings/FluencyReportModal";
-import {
-  isBiometricsAvailable,
-  isBiometricsRegistered,
-  registerBiometrics,
-  clearBiometrics,
-} from "@/lib/biometrics";
 
-function getSavedAIConfig() {
-  if (typeof window === "undefined") return null;
-  try {
-    const saved = localStorage.getItem("english-lab-ai-config");
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    return null;
-  }
-}
 
 const NVIDIA_RECOMMENDED_MODELS = [
   { id: "meta/llama-3.1-70b-instruct", label: "Llama 3.1 70B (Recomendado)", badge: "Conversação Natural" },
@@ -74,12 +59,12 @@ export default function SettingsPage() {
   });
 
   // AI Configuration State with lazy initializers
-  const [provider, setProvider] = useState<AIProviderType>(() => getSavedAIConfig()?.provider || "openrouter");
-  const [apiKey, setApiKey] = useState<string>(() => getSavedAIConfig()?.apiKey || "");
-  const [model, setModel] = useState<string>(() => getSavedAIConfig()?.model || "meta/llama-3.1-70b-instruct");
-  const [baseUrl, setBaseUrl] = useState<string>(() => getSavedAIConfig()?.baseUrl || "");
-  const [temperature, setTemperature] = useState<number>(() => getSavedAIConfig()?.temperature ?? 0.7);
-  const [maxTokens, setMaxTokens] = useState<number>(() => getSavedAIConfig()?.maxTokens ?? 2048);
+  const [provider, setProvider] = useState<AIProviderType>("openrouter");
+  const [apiKey, setApiKey] = useState<string>("");
+  const [model, setModel] = useState<string>("meta-llama/llama-3.3-70b-instruct");
+  const [baseUrl, setBaseUrl] = useState<string>("");
+  const [temperature, setTemperature] = useState<number>(0.7);
+  const [maxTokens, setMaxTokens] = useState<number>(2048);
 
   const [testStatus, setTestStatus] = useState<"idle" | "testing" | "success" | "error">("idle");
   const [testFeedback, setTestFeedback] = useState("");
@@ -113,12 +98,9 @@ export default function SettingsPage() {
   const [customTestText, setCustomTestText] = useState("Hello! Welcome to English Lab. How is your pronunciation practice going today?");
   const [isPlayingCustomTest, setIsPlayingCustomTest] = useState(false);
 
-  // Biometrics States
-  const [bioAvailable, setBioAvailable] = useState(false);
-  const [bioRegistered, setBioRegistered] = useState(false);
-  const [isRegisteringBio, setIsRegisteringBio] = useState(false);
-  const [bioFeedback, setBioFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
-
+  const [legacyAvailable, setLegacyAvailable] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState("");
+  const [configured, setConfigured] = useState(false);
   // Data & Report States
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -126,11 +108,6 @@ export default function SettingsPage() {
   const [dataFeedback, setDataFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [totalXp, setTotalXp] = useState(1240);
   const [streakDays, setStreakDays] = useState(5);
-
-  useEffect(() => {
-    isBiometricsAvailable().then((avail) => setBioAvailable(avail));
-    setBioRegistered(isBiometricsRegistered());
-  }, []);
 
   useEffect(() => {
     async function loadUserProfileAndAIConfig() {
@@ -157,30 +134,7 @@ export default function SettingsPage() {
             if (profile.cefr_level) setCefrLevel(profile.cefr_level as CEFRLevel);
             if (profile.daily_goal_minutes) setDailyGoalMinutes(profile.daily_goal_minutes);
 
-            // Carrega chaves e configurações de IA salvas na nuvem (Supabase)
-            if (profile.ai_provider) setProvider(profile.ai_provider as AIProviderType);
-            if (profile.ai_api_key) setApiKey(profile.ai_api_key);
-            if (profile.ai_model) setModel(profile.ai_model);
-            if (profile.ai_base_url) setBaseUrl(profile.ai_base_url);
-            if (profile.ai_temperature !== undefined && profile.ai_temperature !== null) {
-              setTemperature(Number(profile.ai_temperature));
-            }
-            if (profile.ai_max_tokens) setMaxTokens(profile.ai_max_tokens);
 
-            // Sincroniza também no cache local
-            if (profile.ai_provider || profile.ai_api_key) {
-              localStorage.setItem(
-                "english-lab-ai-config",
-                JSON.stringify({
-                  provider: profile.ai_provider || "openrouter",
-                  apiKey: profile.ai_api_key || "",
-                  model: profile.ai_model || "meta/llama-3.1-70b-instruct",
-                  baseUrl: profile.ai_base_url || "",
-                  temperature: Number(profile.ai_temperature) || 0.7,
-                  maxTokens: profile.ai_max_tokens || 2048,
-                })
-              );
-            }
           }
         }
       } catch (err) {
@@ -189,13 +143,21 @@ export default function SettingsPage() {
     }
 
     loadUserProfileAndAIConfig();
+    fetch("/api/ai/credentials", { cache: "no-store" }).then(async (res) => {
+      if (!res.ok) { setAiFeedback("Armazenamento seguro de IA indisponível. Verifique a configuração do servidor."); return; }
+      const { config, legacyAvailable } = await res.json();
+      setLegacyAvailable(!!legacyAvailable);
+      if (config) {
+        setConfigured(true); setProvider(config.provider); setModel(config.model);
+        setBaseUrl(config.baseUrl || ""); setTemperature(config.temperature ?? 0.7); setMaxTokens(config.maxTokens ?? 2048);
+      }
+    }).catch(() => setAiFeedback("Não foi possível carregar a configuração segura de IA."));
   }, []);
 
   // Load available voices and saved preferences
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setVoicesLoaded(true);
+      queueMicrotask(() => setVoicesLoaded(true));
       return;
     }
 
@@ -231,10 +193,10 @@ export default function SettingsPage() {
     // Load saved voice preferences
     try {
       const prefs = loadVoicePreferences();
-      if (prefs) {
+      if (prefs) queueMicrotask(() => {
         setSarahVoice(prefs.sarahVoice ?? null);
         setMarcusVoice(prefs.marcusVoice ?? null);
-      }
+      });
     } catch (e) {
       console.warn("Could not load voice preferences:", e);
     }
@@ -265,14 +227,15 @@ export default function SettingsPage() {
 
   const handleProviderChange = (newProvider: AIProviderType) => {
     setProvider(newProvider);
+    setApiKey(""); setConfigured(false);
     setFetchedModels([]);
     setModelsFeedback(null);
     if (newProvider === "groq") {
       setModel("llama-3.3-70b-versatile");
-      setBaseUrl("https://api.groq.com/openai/v1");
+      setBaseUrl("");
     } else if (newProvider === "nvidia") {
       setModel("meta/llama-3.1-70b-instruct");
-      setBaseUrl("https://integrate.api.nvidia.com/v1");
+      setBaseUrl("");
     } else if (newProvider === "openrouter") {
       setModel("meta-llama/llama-3.3-70b-instruct");
       setBaseUrl("");
@@ -292,7 +255,7 @@ export default function SettingsPage() {
   };
 
   const handleAutoDetectOnlineModels = async () => {
-    if (!apiKey && provider !== "ollama") {
+    if (!apiKey && !configured && provider !== "ollama") {
       setModelsFeedback("Cole sua chave de API primeiro para testar os modelos.");
       return;
     }
@@ -307,7 +270,8 @@ export default function SettingsPage() {
         body: JSON.stringify({
           provider,
           apiKey,
-          baseUrl,
+          model,
+          baseUrl: ["custom", "ollama"].includes(provider) ? baseUrl : "",
           action: "auto-detect",
         }),
       });
@@ -331,7 +295,7 @@ export default function SettingsPage() {
   };
 
   const handleFetchAvailableModels = async () => {
-    if (!apiKey && provider !== "ollama") {
+    if (!apiKey && !configured && provider !== "ollama") {
       setModelsFeedback("Cole sua chave de API acima para listar os modelos disponíveis.");
       return;
     }
@@ -346,7 +310,8 @@ export default function SettingsPage() {
         body: JSON.stringify({
           provider,
           apiKey,
-          baseUrl,
+          model,
+          baseUrl: ["custom", "ollama"].includes(provider) ? baseUrl : "",
         }),
       });
 
@@ -398,7 +363,7 @@ export default function SettingsPage() {
           provider,
           apiKey,
           model,
-          baseUrl,
+          baseUrl: ["custom", "ollama"].includes(provider) ? baseUrl : "",
         }),
       });
 
@@ -428,34 +393,32 @@ export default function SettingsPage() {
       maxTokens,
     };
 
-    // 1. Salva no cache local (navegador)
-    localStorage.setItem("english-lab-ai-config", JSON.stringify(config));
-
-    // 2. Salva na nuvem (Supabase) para persistir mesmo após novos deploys
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase
-          .from("profiles")
-          .upsert({
-            id: user.id,
-            email: user.email,
-            ai_provider: provider,
-            ai_api_key: apiKey,
-            ai_model: model,
-            ai_base_url: baseUrl,
-            ai_temperature: temperature,
-            ai_max_tokens: maxTokens,
-            updated_at: new Date().toISOString(),
-          });
-      }
-    } catch (err) {
-      console.warn("Could not persist AI config to Supabase profiles:", err);
-    }
+      const res = await fetch("/api/ai/credentials", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...config, baseUrl: ["custom", "ollama"].includes(provider) ? baseUrl : "" }) });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "Falha ao salvar.");
+      setConfigured(true); setLegacyAvailable(false); setApiKey(""); setAiFeedback("Configuração salva com segurança.");
+      setSaveSuccess(true); setTimeout(() => setSaveSuccess(false), 3500);
+    } catch (err) { setAiFeedback(err instanceof Error ? err.message : "Falha ao salvar."); }
+  };
 
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3500);
+  const migrateLegacy = async () => {
+    try {
+      const res = await fetch("/api/ai/credentials", { method: "POST" });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "Falha na migração.");
+      window.location.reload();
+    } catch (err) { setAiFeedback(err instanceof Error ? err.message : "Falha na migração."); }
+  };
+
+  const deleteAICredentials = async () => {
+    if (!window.confirm("Excluir a configuração e a chave de IA salvas nesta conta?")) return;
+    try {
+      const res = await fetch("/api/ai/credentials", { method: "DELETE" });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "Falha ao excluir.");
+      setConfigured(false); setLegacyAvailable(false); setApiKey(""); setAiFeedback("Configuração de IA excluída.");
+    } catch (err) { setAiFeedback(err instanceof Error ? err.message : "Falha ao excluir."); }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -484,7 +447,7 @@ export default function SettingsPage() {
         });
 
       if (profileError) {
-        console.warn("Could not upsert profile table, updating auth metadata:", profileError);
+        throw new Error("Não foi possível salvar o perfil. Tente novamente.");
       }
 
       // 2. Update auth metadata
@@ -587,67 +550,15 @@ export default function SettingsPage() {
     window.speechSynthesis.speak(utterance);
   };
 
-  const handleToggleBiometrics = async () => {
-    if (bioRegistered) {
-      clearBiometrics();
-      setBioRegistered(false);
-      setBioFeedback({ type: "success", message: "Biometria desativada com sucesso para este aparelho." });
-      setTimeout(() => setBioFeedback(null), 3500);
-    } else {
-      setIsRegisteringBio(true);
-      setBioFeedback(null);
-      try {
-        const supabase = createClient();
-        const { data: { session } } = await supabase.auth.getSession();
-        const res = await registerBiometrics(
-          email || "aluno@englishlab.app",
-          session ? { access_token: session.access_token, refresh_token: session.refresh_token } : undefined
-        );
-        if (res.success) {
-          setBioRegistered(true);
-          setBioFeedback({ type: "success", message: res.message });
-        } else {
-          setBioFeedback({ type: "error", message: res.message });
-        }
-      } catch (err: unknown) {
-        setBioFeedback({
-          type: "error",
-          message: err instanceof Error ? err.message : "Erro ao cadastrar biometria.",
-        });
-      } finally {
-        setIsRegisteringBio(false);
-        setTimeout(() => setBioFeedback(null), 4000);
-      }
-    }
-  };
-
   const handleExportData = async () => {
     setIsExporting(true);
     setDataFeedback(null);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-
-      let vocabData = [];
-      let profileData = null;
-
-      if (user) {
-        const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
-        const { data: vocab } = await supabase.from("user_vocabulary").select("*").eq("user_id", user.id);
-        profileData = profile;
-        vocabData = vocab || [];
-      } else {
-        const localVocab = localStorage.getItem("english-lab-vocab-items");
-        vocabData = localVocab ? JSON.parse(localVocab) : [];
-      }
-
+      const response = await fetch("/api/learning-backup", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Falha ao exportar.");
       const backupObj = {
-        version: "1.0.0",
-        exportedAt: new Date().toISOString(),
-        user: { fullName, email, cefrLevel },
-        profile: profileData,
-        vocabulary: vocabData,
-        aiConfig: getSavedAIConfig(),
+        ...data,
         voicePreferences: { sarahVoice, marcusVoice },
       };
 
@@ -676,39 +587,20 @@ export default function SettingsPage() {
     setDataFeedback(null);
 
     try {
-      const text = await file.text();
-      const json = JSON.parse(text);
-
-      if (!json || typeof json !== "object") {
-        throw new Error("Arquivo JSON inválido.");
+      if (file.size > 4000000) throw new Error("Backup muito grande.");
+      const json = JSON.parse(await file.text());
+      const response = await fetch("/api/learning-backup", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(json),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Falha ao restaurar.");
+      if (json.voicePreferences && typeof json.voicePreferences === "object") {
+        const sarah = typeof json.voicePreferences.sarahVoice === "string" ? json.voicePreferences.sarahVoice.slice(0, 200) : null;
+        const marcus = typeof json.voicePreferences.marcusVoice === "string" ? json.voicePreferences.marcusVoice.slice(0, 200) : null;
+        saveVoicePreferences(sarah, marcus);
+        setSarahVoice(sarah); setMarcusVoice(marcus);
       }
 
-      // Sync vocabulary
-      if (Array.isArray(json.vocabulary) && json.vocabulary.length > 0) {
-        localStorage.setItem("english-lab-vocab-items", JSON.stringify(json.vocabulary));
-
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          for (const item of json.vocabulary) {
-            await supabase.from("user_vocabulary").upsert({
-              user_id: user.id,
-              word: item.word,
-              phonetic_ipa: item.phonetic_ipa || item.phoneticIpa,
-              part_of_speech: item.part_of_speech || item.partOfSpeech || "noun",
-              cefr_level: item.cefr_level || item.cefrLevel || "B1",
-              translation_pt: item.translation_pt || item.translationPt || "",
-              definition_en: item.definition_en || item.definitionEn,
-              example_sentence: item.example_sentence || item.exampleSentence,
-              status: item.status || "learning",
-            });
-          }
-        }
-      }
-
-      if (json.aiConfig) {
-        localStorage.setItem("english-lab-ai-config", JSON.stringify(json.aiConfig));
-      }
 
       setDataFeedback({ type: "success", message: "Dados restaurados e sincronizados com sucesso!" });
     } catch (err: unknown) {
@@ -750,11 +642,13 @@ export default function SettingsPage() {
             <div>
               <h2 className="text-lg font-bold text-white">Camada de IA Desacoplada (AI Router)</h2>
               <p className="text-xs text-[var(--text-muted)] mt-0.5 font-normal">
-                Conecte seu provedor de preferência com segurança. As chaves são salvas no seu banco Supabase e no dispositivo para não se perderem em novos deploys.
+                Configure seu provedor. As chaves são criptografadas no servidor e não são exibidas após salvar.
               </p>
             </div>
           </div>
 
+          {legacyAvailable && <button type="button" onClick={migrateLegacy} className="text-amber-400 text-sm">Migrar chave antiga para armazenamento seguro</button>}
+          {aiFeedback && <p role="status" className="text-sm text-amber-300">{aiFeedback}</p>}
           <form onSubmit={handleSaveAIConfig} className="space-y-5">
             {/* Provider Selector */}
             <div className="space-y-1.5">
@@ -787,7 +681,7 @@ export default function SettingsPage() {
               placeholder={getApiKeyPlaceholder()}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              helperText="Persistida de forma segura no Supabase e no cache local do seu navegador."
+              helperText={configured ? "Chave salva no servidor. Deixe em branco para mantê-la no mesmo provedor." : "A chave será armazenada criptografada no servidor."}
             />
 
             {/* Model Selection & Dynamic Fetcher */}
@@ -952,13 +846,13 @@ export default function SettingsPage() {
             </div>
 
             {/* Base URL */}
-            <Input
+            {["custom", "ollama"].includes(provider) && <Input
               label="URL Base (Base URL — Opcional)"
               type="text"
               placeholder={provider === "ollama" ? "http://localhost:11434/v1" : "https://api..."}
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-            />
+            />}
 
             {/* Sliders: Temperature and Max Tokens */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -1033,6 +927,7 @@ export default function SettingsPage() {
                 <Save className="w-4 h-4 mr-1.5" />
                 <span>Salvar Configurações de IA</span>
               </Button>
+              {configured && <Button type="button" variant="outline" onClick={deleteAICredentials}>Excluir chave salva</Button>}
             </div>
           </form>
         </div>
@@ -1127,71 +1022,7 @@ export default function SettingsPage() {
             </Button>
           </form>
 
-          {/* Biometrics & Passkeys Security Card */}
-          <div className="pt-6 border-t border-white/10 space-y-4">
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#14141e] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5">
-                  <Fingerprint className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-white">Biometria & Face ID</h3>
-                    {bioRegistered ? (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                        ✓ Ativado
-                      </span>
-                    ) : (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase font-mono bg-[#181824] text-zinc-400 border border-white/10">
-                        Não cadastrado
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-zinc-400 leading-relaxed font-normal">
-                    Faça login instantâneo com 1 toque usando Face ID, Touch ID ou digital.
-                  </p>
-                </div>
-              </div>
-
-              {bioAvailable && (
-                <div className="w-full sm:w-auto shrink-0">
-                  <Button
-                    type="button"
-                    variant={bioRegistered ? "outline" : "gold"}
-                    onClick={handleToggleBiometrics}
-                    isLoading={isRegisteringBio}
-                    className="w-full sm:w-auto text-xs justify-center shadow-md shadow-amber-500/10"
-                  >
-                    <Fingerprint className="w-4 h-4 mr-1.5" />
-                    <span>{bioRegistered ? "Desativar Biometria" : "Ativar neste Aparelho"}</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            {!bioAvailable && (
-              <div className="p-3.5 rounded-2xl bg-[#14141e] border border-white/10 text-xs text-zinc-400">
-                ℹ️ O leitor biométrico nativo (WebAuthn) não está disponível neste navegador ou exige conexão segura HTTPS.
-              </div>
-            )}
-
-            {bioFeedback && (
-              <div
-                className={`p-3.5 rounded-2xl border text-xs flex items-center gap-2.5 shadow-lg ${
-                  bioFeedback.type === "success"
-                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                    : "bg-red-500/15 border-red-500/40 text-red-300"
-                }`}
-              >
-                {bioFeedback.type === "success" ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-                )}
-                <span>{bioFeedback.message}</span>
-              </div>
-            )}
-          </div>
+          <p className="text-xs text-zinc-400">Login biométrico temporariamente indisponível. Use senha ou Google.</p>
         </div>
       )}
 

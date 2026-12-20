@@ -38,20 +38,16 @@ export function WordLookupModal({
   const [details, setDetails] = useState<WordDetails | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     if (!isOpen || !targetWord) return;
-
-    setIsSaved(false);
-    setIsLoading(true);
 
     async function lookupWord() {
       try {
         const clean = targetWord.replace(/[.,!?;:"'()]/g, "").trim().toLowerCase();
         
         // 1. Resolve AI provider config from local cache
-        const savedConfig = localStorage.getItem("english-lab-ai-config");
-        const clientConfig = savedConfig ? JSON.parse(savedConfig) : undefined;
 
         const prompt = `
 Define the English word "${clean}" in this context: "${contextSentence || clean}".
@@ -68,13 +64,14 @@ Return strictly a JSON object without markdown or backticks:
 
         const res = await fetch("/api/ai/chat", {
           method: "POST",
+          signal: controller.signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             messages: [
-              { role: "system", content: "You are a precise bilingual English-Portuguese dictionary. Output pure JSON only." },
+              { role: "user", content: "Act as a precise bilingual English-Portuguese dictionary. Output pure JSON only." },
               { role: "user", content: prompt },
             ],
-            providerConfig: clientConfig,
+
           }),
         });
 
@@ -111,8 +108,9 @@ Return strictly a JSON object without markdown or backticks:
         }
 
         const parsed: WordDetails = JSON.parse(cleanJson);
-        setDetails(parsed);
+        if (!cancelled) setDetails(parsed);
       } catch {
+        if (cancelled) return;
         // Fallback simple dictionary item
         const clean = targetWord.replace(/[.,!?;:"'()]/g, "").trim();
         setDetails({
@@ -124,11 +122,20 @@ Return strictly a JSON object without markdown or backticks:
           exampleEn: contextSentence || `I learned the word "${clean}".`,
         });
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     }
 
-    lookupWord();
+    let cancelled = false;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setIsSaved(false);
+      setSaveError("");
+      setIsLoading(true);
+      void lookupWord();
+    });
+    return () => { cancelled = true; controller.abort(); };
   }, [isOpen, targetWord, contextSentence]);
 
   const handleSaveToVocab = async () => {
@@ -138,39 +145,25 @@ Return strictly a JSON object without markdown or backticks:
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
 
-      if (user) {
-        await supabase.from("user_vocabulary").insert({
+      if (!user) throw new Error("Sessão inválida.");
+      {
+        const { error } = await supabase.from("user_vocabulary").insert({
           user_id: user.id,
           word: details.word,
           phonetic_ipa: details.phoneticIpa,
-          part_of_speech: details.partOfSpeech,
+          part_of_speech: ["noun", "verb", "phrasal_verb", "adjective", "adverb", "connector", "idiom"].includes(details.partOfSpeech) ? details.partOfSpeech : "noun",
           cefr_level: "B1",
           translation_pt: details.translationPt,
           definition_en: details.definitionEn,
           example_sentence: details.exampleEn,
           status: "learning",
         });
+        if (error) throw new Error("Falha ao salvar.");
       }
-
-      // Also cache in local storage
-      const saved = localStorage.getItem("english-lab-vocab-items");
-      const list = saved ? JSON.parse(saved) : [];
-      list.unshift({
-        id: `lookup_${Date.now()}`,
-        word: details.word,
-        phoneticIpa: details.phoneticIpa,
-        partOfSpeech: details.partOfSpeech,
-        cefrLevel: "B1",
-        translationPt: details.translationPt,
-        definitionEn: details.definitionEn,
-        exampleSentence: details.exampleEn,
-        status: "learning",
-      });
-      localStorage.setItem("english-lab-vocab-items", JSON.stringify(list));
 
       setIsSaved(true);
     } catch (err) {
-      console.error("Error saving word:", err);
+      setSaveError(err instanceof Error ? err.message : "Falha ao salvar a palavra.");
     }
   };
 
@@ -188,6 +181,7 @@ Return strictly a JSON object without markdown or backticks:
       maxWidth="md"
     >
       <div className="space-y-5">
+        {saveError && <p role="alert" className="text-sm text-red-300">{saveError}</p>}
         {isLoading ? (
           <div className="p-8 text-center space-y-3">
             <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -236,7 +230,7 @@ Return strictly a JSON object without markdown or backticks:
             {details.exampleEn && (
               <div className="p-3.5 rounded-2xl bg-[#14141e] border border-white/10 space-y-1">
                 <span className="text-[10px] uppercase font-mono text-zinc-400 font-bold block">Exemplo Prático:</span>
-                <p className="text-xs text-zinc-200 italic">"{details.exampleEn}"</p>
+                <p className="text-xs text-zinc-200 italic">&quot;{details.exampleEn}&quot;</p>
               </div>
             )}
 

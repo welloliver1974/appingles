@@ -174,5 +174,15 @@ export function markDailyChallengeCompleted(challengeId: string): void {
     const completedList = JSON.parse(localStorage.getItem("english-lab-completed-challenges") || "{}");
     completedList[challengeId] = new Date().toISOString();
     localStorage.setItem("english-lab-completed-challenges", JSON.stringify(completedList));
+    window.dispatchEvent(new Event("daily-challenges-changed"));
   } catch {}
+}
+
+export function subscribeToDailyChallenges(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener("daily-challenges-changed", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("daily-challenges-changed", callback);
+  };
 }

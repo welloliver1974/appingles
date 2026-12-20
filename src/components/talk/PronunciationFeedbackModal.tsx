@@ -53,8 +53,6 @@ export function PronunciationFeedbackModal({
     setIsAnalyzing(true);
     try {
       // 1. Resolve AI provider config
-      const savedConfig = localStorage.getItem("english-lab-ai-config");
-      const clientConfig = savedConfig ? JSON.parse(savedConfig) : undefined;
 
       const prompt = `
 You are an expert phonetician and pronunciation coach (IPA / Cambridge / ELSA style).
@@ -96,10 +94,10 @@ Analyze phoneme accuracy, stress, and rhythm. Return strictly a raw JSON object 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: [
-            { role: "system", content: "You are a professional phonetics scorer. Return raw JSON only." },
+            { role: "user", content: "Act as a professional phonetics scorer. Return raw JSON only." },
             { role: "user", content: prompt },
           ],
-          providerConfig: clientConfig,
+
         }),
       });
 
@@ -184,7 +182,7 @@ Analyze phoneme accuracy, stress, and rhythm. Return strictly a raw JSON object 
           <div>
             <span className="text-[10px] uppercase font-mono text-zinc-400 font-bold block">Frase Referência:</span>
             <div className="flex items-center justify-between gap-2 mt-0.5">
-              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">"{targetSentence}"</p>
+              <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">&quot;{targetSentence}&quot;</p>
               <button
                 type="button"
                 onClick={() => playPronunciation(targetSentence, 0.9, "en-US")}
@@ -198,7 +196,7 @@ Analyze phoneme accuracy, stress, and rhythm. Return strictly a raw JSON object 
 
           <div className="pt-2 border-t border-white/5">
             <span className="text-[10px] uppercase font-mono text-zinc-400 font-bold block">Sua Gravação:</span>
-            <p className="text-xs text-zinc-300 font-mono mt-0.5">"{spokenSentence || targetSentence}"</p>
+            <p className="text-xs text-zinc-300 font-mono mt-0.5">&quot;{spokenSentence || targetSentence}&quot;</p>
           </div>
         </div>
 

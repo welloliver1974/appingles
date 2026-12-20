@@ -11,11 +11,22 @@ interface BeforeInstallPromptEvent extends Event {
 export function PwaRegister() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [legacyConfig, setLegacyConfig] = useState<Record<string, unknown> | null>(null);
+  const [migrationMessage, setMigrationMessage] = useState("");
 
   useEffect(() => {
+    const legacy = localStorage.getItem("english-lab-ai-config");
+    if (legacy) {
+      try {
+        const config = JSON.parse(legacy);
+        if (config?.apiKey) queueMicrotask(() => setLegacyConfig(config));
+      } catch {}
+      localStorage.removeItem("english-lab-ai-config");
+    }
+    for (const key of ["english-lab-biometric-registered", "english-lab-biometric-email", "english-lab-biometric-tokens"]) localStorage.removeItem(key);
     // 1. Registra o Service Worker
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
+      const register = () => {
         navigator.serviceWorker
           .register("/sw.js")
           .then((reg) => {
@@ -24,7 +35,10 @@ export function PwaRegister() {
           .catch((err) => {
             console.warn("Falha ao registrar Service Worker:", err);
           });
-      });
+      };
+      if (document.readyState === "complete") register();
+      else window.addEventListener("load", register, { once: true });
+      window.addEventListener("pagehide", () => window.removeEventListener("load", register), { once: true });
     }
 
     // 2. Captura o evento de instalação do PWA
@@ -62,6 +76,23 @@ export function PwaRegister() {
     localStorage.setItem("pwa_install_dismissed", "true");
   };
 
+  const migrateLocalKey = async () => {
+    if (!legacyConfig) return;
+    try {
+      const res = await fetch("/api/ai/credentials", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...legacyConfig, baseUrl: ["custom", "ollama"].includes(String(legacyConfig.provider)) ? legacyConfig.baseUrl : "" }),
+      });
+      if (!res.ok) throw new Error();
+      setLegacyConfig(null); setMigrationMessage("");
+    } catch { setMigrationMessage("Não foi possível migrar. Entre na conta correta e configure a chave novamente se necessário."); }
+  };
+  if (legacyConfig) return <div role="alert" className="fixed bottom-4 left-4 right-4 z-50 rounded-xl bg-amber-950 p-4 text-sm text-amber-100">
+    Uma chave antiga foi retirada do armazenamento local. Se ela pertence à conta atual, você pode salvá-la no servidor.
+    <button className="ml-2 underline" onClick={migrateLocalKey}>Salvar na conta atual</button>
+    <button className="ml-2 underline" onClick={() => setLegacyConfig(null)}>Descartar</button>
+    {migrationMessage && <p>{migrationMessage}</p>}
+  </div>;
   if (!showInstallBanner) return null;
 
   return (

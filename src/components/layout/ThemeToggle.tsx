@@ -1,24 +1,34 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useSyncExternalStore } from "react";
 import { Moon, Sun, Eye } from "lucide-react";
 
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<"dark" | "light" | "contrast">("dark");
-  const [mounted, setMounted] = useState(false);
+type Theme = "dark" | "light" | "contrast";
 
-  useEffect(() => {
-    setMounted(true);
-    const savedTheme = (localStorage.getItem("english-lab-theme") as "dark" | "light" | "contrast" | null) || "dark";
-    setTheme(savedTheme);
-    applyTheme(savedTheme);
-  }, []);
+function getTheme(): Theme {
+  if (typeof window === "undefined") return "dark";
+  const saved = localStorage.getItem("english-lab-theme");
+  return saved === "light" || saved === "contrast" ? saved : "dark";
+}
 
-  const applyTheme = (t: "dark" | "light" | "contrast") => {
+function applyTheme(t: Theme) {
     document.documentElement.setAttribute("data-theme", t);
     document.documentElement.classList.remove("dark", "light", "contrast");
     document.documentElement.classList.add(t === "contrast" ? "dark" : t);
+}
+
+function subscribe(callback: () => void) {
+  const update = () => { applyTheme(getTheme()); callback(); };
+  window.addEventListener("storage", update);
+  window.addEventListener("english-lab-theme-changed", update);
+  return () => {
+    window.removeEventListener("storage", update);
+    window.removeEventListener("english-lab-theme-changed", update);
   };
+}
+
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(subscribe, getTheme, () => "dark" as const);
 
   const toggleTheme = () => {
     const cycle: Record<"dark" | "light" | "contrast", "dark" | "light" | "contrast"> = {
@@ -27,16 +37,10 @@ export function ThemeToggle() {
       contrast: "dark",
     };
     const nextTheme = cycle[theme] || "dark";
-    setTheme(nextTheme);
     localStorage.setItem("english-lab-theme", nextTheme);
     applyTheme(nextTheme);
+    window.dispatchEvent(new Event("english-lab-theme-changed"));
   };
-
-  if (!mounted) {
-    return (
-      <div className="w-8 h-8 rounded-xl bg-[#121218] border border-white/10 shrink-0" />
-    );
-  }
 
   return (
     <button

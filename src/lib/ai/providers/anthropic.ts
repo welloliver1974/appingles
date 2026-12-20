@@ -1,4 +1,5 @@
 import { AIProvider, AIProviderConfig, ChatRequest, ChatResponse } from "../types";
+import { fetchAI } from "../fetch";
 
 export class AnthropicProvider implements AIProvider {
   async chat(request: ChatRequest, config: AIProviderConfig): Promise<ChatResponse> {
@@ -30,7 +31,7 @@ export class AnthropicProvider implements AIProvider {
       payload.system = systemMessage.content;
     }
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    const response = await fetchAI("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -38,7 +39,7 @@ export class AnthropicProvider implements AIProvider {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify(payload),
-    });
+    }, request.signal);
 
     if (!response.ok) {
       const errorText = await response.text();

@@ -1,39 +1,16 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { aiError, loadAIConfig, prepareAIRequest, validateMessages } from "@/lib/ai/server-security";
 import { AIRouter } from "@/lib/ai/router";
-import { AIConfig, AIProviderType, ChatMessage } from "@/lib/ai/types";
+import { ChatMessage } from "@/lib/ai/types";
 import { EvaluationReport } from "@/types/conversation";
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { messages, scenarioId, persona, config, providerConfig } = body;
-    const clientConfig = config || providerConfig;
-
-    const activeConfig: AIConfig = {
-      provider: (clientConfig?.provider as AIProviderType) || (process.env.AI_PROVIDER as AIProviderType) || "openrouter",
-      apiKey: clientConfig?.apiKey || process.env.AI_API_KEY || "",
-      model:
-        clientConfig?.model ||
-        process.env.AI_MODEL ||
-        (clientConfig?.provider === "groq"
-          ? "llama-3.3-70b-versatile"
-          : clientConfig?.provider === "nvidia"
-          ? "meta/llama-3.1-70b-instruct"
-          : "meta-llama/llama-3.3-70b-instruct"),
-      baseUrl: clientConfig?.baseUrl || process.env.AI_BASE_URL,
-      temperature: 0.3,
-      maxTokens: 1000,
-    };
-
-    if (!activeConfig.apiKey && activeConfig.provider !== "ollama") {
-      return NextResponse.json(
-        {
-          error: "NO_API_KEY_CONFIGURED",
-          message: "Nenhuma chave de IA configurada para gerar a avaliação. Configure sua chave em Configurações.",
-        },
-        { status: 400 }
-      );
-    }
+    const { user, body } = await prepareAIRequest(req);
+    const messages = validateMessages(body.messages);
+    const scenarioId = typeof body.scenarioId === "string" ? body.scenarioId.slice(0, 160) : "General Practice";
+    const persona = typeof body.persona === "string" ? body.persona.slice(0, 80) : "Sarah";
+    const activeConfig = { ...await loadAIConfig(user.id), temperature: 0.3, maxTokens: 1000 };
 
     const evaluationPrompt = `
 You are an expert CEFR English Language Assessor and Pedagogical Coach.
@@ -100,12 +77,7 @@ Respond ONLY with a valid, raw JSON object (without markdown code blocks, backti
     const report: EvaluationReport = JSON.parse(cleanJson);
     return NextResponse.json(report);
   } catch (error: unknown) {
-    console.error("Evaluation API error:", error);
-    const errorMsg = error instanceof Error ? error.message : "Falha ao gerar relatório pedagógico de avaliação.";
-    return NextResponse.json(
-      { error: errorMsg },
-      { status: 500 }
-    );
+    return aiError(error);
   }
 }
 

@@ -5,7 +5,6 @@
 
 ALTER TABLE public.profiles 
   ADD COLUMN IF NOT EXISTS ai_provider TEXT DEFAULT 'openrouter',
-  ADD COLUMN IF NOT EXISTS ai_api_key TEXT,
   ADD COLUMN IF NOT EXISTS ai_model TEXT DEFAULT 'meta-llama/llama-3.3-70b-instruct',
   ADD COLUMN IF NOT EXISTS ai_base_url TEXT,
   ADD COLUMN IF NOT EXISTS ai_temperature NUMERIC DEFAULT 0.7,

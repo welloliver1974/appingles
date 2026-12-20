@@ -1,98 +1,30 @@
-// English Lab - High Performance Service Worker
-const CACHE_NAME = "english-lab-v1";
-const STATIC_ASSETS = [
-  "/",
-  "/dashboard",
-  "/talk",
-  "/vocabulary",
-  "/learn",
-  "/progress",
-  "/manifest.json",
-  "/icons/icon-192x192.svg",
-  "/icons/icon-512x512.svg",
-];
+const CACHE = "english-lab-public-v2";
+const PUBLIC_FILES = ["/offline.html", "/icons/icon-192x192.svg", "/icons/icon-512x512.svg", "/manifest.json"];
 
-// Install Event
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn("Service Worker pre-caching non-fatal warning:", err);
-      });
-    })
-  );
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PUBLIC_FILES)).then(() => self.skipWaiting()));
 });
 
-// Activate Event (Cache Cleanup)
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
-  );
-  self.clients.claim();
+  event.waitUntil(caches.keys().then((keys) => Promise.all(
+    keys.filter((key) => key.startsWith("english-lab-") && key !== CACHE).map((key) => caches.delete(key))
+  )).then(() => self.clients.claim()));
 });
 
-// Fetch Strategy: Stale-While-Revalidate for UI assets, Network-First for API and dynamic pages
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-
-  // Bypass API and non-GET requests (e.g. AI chats, Supabase auth)
-  if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) {
-    return;
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const publicAsset = PUBLIC_FILES.includes(url.pathname) || url.pathname.startsWith("/_next/static/");
+  if (publicAsset) {
+    event.respondWith(caches.open(CACHE).then(async (cache) => {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok && !response.redirected) await cache.put(request, response.clone());
+      return response;
+    }));
+  } else if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(async () => (await caches.match("/offline.html")) || Response.error()));
   }
-
-  // Static Assets & Fonts: Cache First with Network Fallback
-  if (
-    url.pathname.startsWith("/icons/") ||
-    url.pathname.startsWith("/_next/static/") ||
-    url.hostname.includes("fonts.gstatic.com") ||
-    url.hostname.includes("fonts.googleapis.com")
-  ) {
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        });
-      })
-    );
-    return;
-  }
-
-  // HTML / App Navigation: Network First with Cache Fallback
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-        return networkResponse;
-      })
-      .catch(async () => {
-        const cachedResponse = await caches.match(event.request);
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-        // Fallback to cached dashboard if navigating
-        if (event.request.mode === "navigate") {
-          return caches.match("/dashboard");
-        }
-        return new Response("Offline", { status: 503, statusText: "Offline" });
-      })
-  );
 });

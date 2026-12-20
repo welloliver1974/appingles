@@ -32,7 +32,7 @@ interface DBVocabularyRow {
   repetition_count?: number;
   interval_days?: number;
   ease_factor?: number;
-  next_review_date?: string;
+  next_review_at?: string;
   status?: "new" | "learning" | "reviewing" | "active" | "mastered" | "difficult";
 }
 
@@ -60,7 +60,7 @@ export default function VocabularyPage() {
             .eq("user_id", user.id)
             .order("created_at", { ascending: false });
 
-          if (!error && data && data.length > 0) {
+          if (!error && data) {
             const mappedItems: VocabularyItem[] = (data as unknown as DBVocabularyRow[]).map((d) => ({
               id: d.id,
               word: d.word,
@@ -73,7 +73,7 @@ export default function VocabularyPage() {
               repetitionCount: d.repetition_count || 0,
               intervalDays: d.interval_days || 1,
               easeFactor: Number(d.ease_factor) || 2.5,
-              nextReviewDate: d.next_review_date || new Date().toISOString(),
+              nextReviewDate: d.next_review_at || new Date().toISOString(),
               status: d.status || "learning",
             }));
             setItems(mappedItems);
@@ -95,16 +95,10 @@ export default function VocabularyPage() {
   }, []);
 
   const handleAddWord = async (newItem: VocabularyItem) => {
-    const updated = [newItem, ...items];
-    setItems(updated);
-    localStorage.setItem("english-lab-vocab-items", JSON.stringify(updated));
-
-    // Persist to Supabase if authenticated
-    try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from("user_vocabulary").insert({
+    const supabase = createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) throw new Error("Sessão inválida.");
+    const { data, error } = await supabase.from("user_vocabulary").insert({
           user_id: user.id,
           word: newItem.word,
           phonetic_ipa: newItem.phoneticIpa,
@@ -116,13 +110,11 @@ export default function VocabularyPage() {
           repetition_count: newItem.repetitionCount || 0,
           interval_days: newItem.intervalDays || 1,
           ease_factor: newItem.easeFactor || 2.5,
-          next_review_date: newItem.nextReviewDate,
+          next_review_at: newItem.nextReviewDate || new Date().toISOString(),
           status: newItem.status || "learning",
-        });
-      }
-    } catch (err) {
-      console.error("Failed to persist word to Supabase:", err);
-    }
+    }).select("id").single();
+    if (error || !data) throw new Error("Falha ao salvar palavra.");
+    setItems((previous) => [{ ...newItem, id: data.id }, ...previous]);
   };
 
   const wordsCount = items.filter(

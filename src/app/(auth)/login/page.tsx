@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Fingerprint,
   CheckCircle2,
   AlertCircle,
   Lock,
@@ -13,19 +12,19 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
-import { authenticateWithBiometrics, isBiometricsAvailable } from "@/lib/biometrics";
+import { safeNextPath } from "@/lib/safe-next";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [isBiometricLoading, setIsBiometricLoading] = useState(false);
-  const [hasBiometrics, setHasBiometrics] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
-    isBiometricsAvailable().then((avail) => setHasBiometrics(avail));
+    if (new URLSearchParams(window.location.search).get("error") === "auth_callback") {
+      queueMicrotask(() => setFeedback({ type: "error", message: "Não foi possível concluir a autenticação. Tente entrar novamente." }));
+    }
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -35,7 +34,7 @@ export default function LoginPage() {
 
     try {
       const supabase = createClient();
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
@@ -44,26 +43,10 @@ export default function LoginPage() {
         throw error;
       }
 
-      // If biometrics was already registered for this email, refresh its cached session tokens
-      if (data.session) {
-        const registeredEmail = localStorage.getItem("english-lab-biometric-email");
-        if (registeredEmail === email) {
-          localStorage.setItem(
-            "english-lab-biometric-tokens",
-            JSON.stringify({
-              email,
-              access_token: data.session.access_token,
-              refresh_token: data.session.refresh_token,
-              registeredAt: new Date().toISOString(),
-            })
-          );
-        }
-      }
-
       setFeedback({ type: "success", message: "Login realizado com sucesso! Entrando no painel..." });
       
       const searchParams = new URLSearchParams(window.location.search);
-      const nextUrl = searchParams.get("next") || "/dashboard";
+      const nextUrl = safeNextPath(searchParams.get("next"));
       
       router.push(nextUrl);
       router.refresh();
@@ -83,77 +66,13 @@ export default function LoginPage() {
     }
   };
 
-  const handleBiometricAuth = async () => {
-    setIsBiometricLoading(true);
-    setFeedback(null);
-
-    try {
-      const res = await authenticateWithBiometrics();
-      if (res.success && res.userEmail) {
-        const supabase = createClient();
-
-        // 1. Try to restore session directly via tokens if available
-        if (res.tokens?.access_token && res.tokens?.refresh_token) {
-          const { data, error } = await supabase.auth.setSession({
-            access_token: res.tokens.access_token,
-            refresh_token: res.tokens.refresh_token,
-          });
-
-          if (!error && data.session) {
-            setFeedback({
-              type: "success",
-              message: "Identidade biométrica confirmada! Entrando...",
-            });
-            const searchParams = new URLSearchParams(window.location.search);
-            const nextUrl = searchParams.get("next") || "/dashboard";
-            router.push(nextUrl);
-            router.refresh();
-            return;
-          }
-        }
-
-        // 2. Check if active session already exists in cookies
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (session) {
-          setFeedback({
-            type: "success",
-            message: "Identidade biométrica confirmada! Entrando...",
-          });
-          const searchParams = new URLSearchParams(window.location.search);
-          const nextUrl = searchParams.get("next") || "/dashboard";
-          router.push(nextUrl);
-          router.refresh();
-        } else {
-          setEmail(res.userEmail);
-          setFeedback({
-            type: "success",
-            message:
-              "Biometria validada! Insira sua senha uma vez para vincular e ativar o login biométrico definitivo.",
-          });
-          setIsBiometricLoading(false);
-        }
-      } else {
-        setFeedback({ type: "error", message: res.message });
-        setIsBiometricLoading(false);
-      }
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Falha na leitura biométrica.";
-      setFeedback({ type: "error", message });
-      setIsBiometricLoading(false);
-    }
-  };
-
   const handleGoogleLogin = async () => {
     try {
       const supabase = createClient();
       await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/dashboard`,
+          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
         },
       });
     } catch {
@@ -185,29 +104,6 @@ export default function LoginPage() {
 
         {/* Main Card */}
         <div className="p-6 sm:p-8 rounded-3xl bg-[#0d0d14] border border-amber-500/30 shadow-2xl shadow-amber-500/5 space-y-5">
-          {/* Biometric One-Touch Login Button (Mobile First) */}
-          {hasBiometrics && (
-            <>
-              <button
-                type="button"
-                onClick={handleBiometricAuth}
-                disabled={isBiometricLoading}
-                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-amber-500/20 border border-amber-400/40 hover:border-amber-400 text-amber-300 font-bold text-xs flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-lg shadow-amber-500/10 active:scale-98 disabled:opacity-50"
-              >
-                <Fingerprint className="w-5 h-5 text-amber-400 animate-pulse" />
-                <span>
-                  {isBiometricLoading ? "Lendo Biometria..." : "Entrar com Biometria / Face ID"}
-                </span>
-              </button>
-
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-white/10" />
-                <span className="text-[10px] font-mono uppercase text-zinc-500">ou com e-mail</span>
-                <div className="flex-1 h-px bg-white/10" />
-              </div>
-            </>
-          )}
-
           {/* Feedback Messages */}
           {feedback && (
             <div

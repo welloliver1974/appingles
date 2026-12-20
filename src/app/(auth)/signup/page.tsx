@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Fingerprint,
   CheckCircle2,
   AlertCircle,
   Lock,
@@ -15,7 +14,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
-import { registerBiometrics } from "@/lib/biometrics";
 import { CEFRLevel } from "@/types/profile";
 
 export default function SignupPage() {
@@ -24,7 +22,6 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [cefrLevel, setCefrLevel] = useState<CEFRLevel>("B1+");
-  const [enableBiometrics, setEnableBiometrics] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -39,6 +36,7 @@ export default function SignupPage() {
         email,
         password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/test?onboarding=true")}`,
           data: {
             full_name: fullName,
             cefr_level: cefrLevel,
@@ -48,10 +46,6 @@ export default function SignupPage() {
 
       if (error) {
         throw error;
-      }
-
-      if (enableBiometrics) {
-        await registerBiometrics(email);
       }
 
       // Se o usuário foi criado e já autenticado diretamente
@@ -212,23 +206,6 @@ export default function SignupPage() {
                 ))}
               </div>
             </div>
-
-            {/* Enable Biometrics Checkbox */}
-            <label className="flex items-center gap-2.5 p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={enableBiometrics}
-                onChange={(e) => setEnableBiometrics(e.target.checked)}
-                className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
-              />
-              <div className="text-xs">
-                <span className="text-white font-bold flex items-center gap-1">
-                  <Fingerprint className="w-3.5 h-3.5 text-amber-400" />
-                  Ativar Biometria (Face ID / Digital)
-                </span>
-                <p className="text-[10px] text-zinc-400">Entrar com 1 toque no celular</p>
-              </div>
-            </label>
 
             <Button
               type="submit"

@@ -25,6 +25,8 @@ export interface ChatMessage {
 }
 
 export interface ChatRequest {
+  signal?: AbortSignal;
+  noFallback?: boolean;
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;

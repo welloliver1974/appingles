@@ -1,35 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
 import { AIRouter } from "@/lib/ai/router";
-import { AIProviderConfig } from "@/lib/ai/types";
+import { aiError, prepareAIRequest, settingsRequestConfig } from "@/lib/ai/server-security";
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const config: AIProviderConfig = {
-      provider: body.provider || "openrouter",
-      apiKey: body.apiKey || "",
-      model: body.model || "meta-llama/llama-3.3-70b-instruct",
-      baseUrl: body.baseUrl || "",
-      temperature: 0.1,
-      maxTokens: 10,
-    };
-
-    if (!config.apiKey && config.provider !== "ollama") {
-      return NextResponse.json({
-        success: false,
-        message: "Chave de API não informada. Insira uma chave válida para testar.",
-      });
-    }
-
+    const { user, body } = await prepareAIRequest(req);
+    const config = await settingsRequestConfig(body, user.id);
     const result = await AIRouter.testConnection(config);
-    return NextResponse.json(result);
-  } catch (error: unknown) {
-    console.error("Test connection API error:", error);
-    const errorMsg = error instanceof Error ? error.message : "Falha ao conectar com o provedor de IA.";
-    return NextResponse.json(
-      { success: false, message: errorMsg },
-      { status: 500 }
-    );
-  }
+    return Response.json(result.success ? result : { success: false, message: "Falha na conexão. Verifique a chave, o modelo e o provedor." });
+  } catch (error) { return aiError(error); }
 }
-

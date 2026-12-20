@@ -83,43 +83,6 @@ export default function TalkPage() {
     },
   ]);
 
-  // Sync AI configuration from Supabase if not present in local cache
-  useEffect(() => {
-    async function syncCloudAIConfig() {
-      try {
-        const local = localStorage.getItem("english-lab-ai-config");
-        if (!local) {
-          const supabase = createClient();
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            const { data: profile } = await supabase
-              .from("profiles")
-              .select("ai_provider, ai_api_key, ai_model, ai_base_url, ai_temperature, ai_max_tokens")
-              .eq("id", user.id)
-              .single();
-
-            if (profile && (profile.ai_provider || profile.ai_api_key)) {
-              localStorage.setItem(
-                "english-lab-ai-config",
-                JSON.stringify({
-                  provider: profile.ai_provider || "openrouter",
-                  apiKey: profile.ai_api_key || "",
-                  model: profile.ai_model || "meta-llama/llama-3.3-70b-instruct",
-                  baseUrl: profile.ai_base_url || "",
-                  temperature: Number(profile.ai_temperature) || 0.7,
-                  maxTokens: profile.ai_max_tokens || 2048,
-                })
-              );
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Could not sync cloud AI config in TalkPage:", err);
-      }
-    }
-    syncCloudAIConfig();
-  }, []);
-
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
     if (isTimerRunning) {
@@ -254,15 +217,13 @@ export default function TalkPage() {
         content: m.content,
       }));
 
-      const savedAiConfig = localStorage.getItem("english-lab-ai-config");
-      const providerConfig = savedAiConfig ? JSON.parse(savedAiConfig) : {};
 
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: chatPayload,
-          providerConfig,
+
           level: selectedTopic.level,
           mode: selectedTopic.mode,
           topic: selectedTopic.title,
@@ -408,18 +369,17 @@ export default function TalkPage() {
     setIsEvaluating(true);
 
     try {
-      const savedAiConfig = localStorage.getItem("english-lab-ai-config");
-      const providerConfig = savedAiConfig ? JSON.parse(savedAiConfig) : {};
 
       const res = await fetch("/api/ai/evaluate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: messages.map((m) => ({ role: m.sender, content: m.content })),
-          providerConfig,
+          messages: messages.map((m) => ({ role: m.sender === "ai" ? "assistant" : "user", content: m.content })),
+
         }),
       });
 
+      if (!res.ok) throw new Error("Não foi possível avaliar a sessão. Verifique sua configuração de IA.");
       const reportData = await res.json();
       setEvaluationReport(reportData);
       setIsReportModalOpen(true);

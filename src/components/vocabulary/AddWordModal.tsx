@@ -11,7 +11,7 @@ import { playPronunciation } from "@/lib/audio";
 interface AddWordModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddWord: (word: VocabularyItem) => void;
+  onAddWord: (word: VocabularyItem) => Promise<void>;
 }
 
 export function AddWordModal({ isOpen, onClose, onAddWord }: AddWordModalProps) {
@@ -21,11 +21,13 @@ export function AddWordModal({ isOpen, onClose, onAddWord }: AddWordModalProps) 
   const [exampleSentence, setExampleSentence] = useState("");
   const [partOfSpeech, setPartOfSpeech] = useState<PartOfSpeech>("verb");
   const [cefrLevel, setCefrLevel] = useState<CEFRLevel>("B1");
-  const [contextNote, setContextNote] = useState("");
+  const [phoneticIpa, setPhoneticIpa] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!word.trim() || !translationPt.trim()) return;
 
@@ -37,10 +39,13 @@ export function AddWordModal({ isOpen, onClose, onAddWord }: AddWordModalProps) 
       exampleSentence: exampleSentence.trim() || `I regularly use the term '${word.trim()}' in conversations.`,
       partOfSpeech,
       cefrLevel,
-      contextNote: contextNote.trim() || undefined,
+      phoneticIpa: phoneticIpa.trim() || undefined,
     };
 
-    onAddWord(newItem);
+    setSaving(true); setError("");
+    try { await onAddWord(newItem); }
+    catch { setError("Não foi possível salvar a palavra. Verifique a conexão e tente novamente."); return; }
+    finally { setSaving(false); }
     onClose();
 
     // Reset form
@@ -48,7 +53,7 @@ export function AddWordModal({ isOpen, onClose, onAddWord }: AddWordModalProps) 
     setTranslationPt("");
     setDefinitionEn("");
     setExampleSentence("");
-    setContextNote("");
+    setPhoneticIpa("");
   };
 
   return (
@@ -72,6 +77,7 @@ export function AddWordModal({ isOpen, onClose, onAddWord }: AddWordModalProps) 
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold uppercase tracking-wider text-white/80 font-mono">
@@ -164,15 +170,15 @@ export function AddWordModal({ isOpen, onClose, onAddWord }: AddWordModalProps) 
             label="Transcrição Fonética (IPA) ou Dica de Pronúncia"
             type="text"
             placeholder="Ex: /kætʃ ʌp wɪð/"
-            value={contextNote}
-            onChange={(e) => setContextNote(e.target.value)}
+            value={phoneticIpa}
+            onChange={(e) => setPhoneticIpa(e.target.value)}
           />
 
           <div className="pt-3 flex justify-end gap-2 border-t border-white/10">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" variant="gold">
+            <Button type="submit" variant="gold" isLoading={saving}>
               <Plus className="w-4 h-4 mr-1" />
               <span>Salvar no Banco</span>
             </Button>
