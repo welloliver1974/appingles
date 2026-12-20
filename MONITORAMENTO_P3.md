@@ -17,6 +17,14 @@ Faça uma requisição GET a `/api/health`. A resposta esperada é HTTP 200 com 
 - A retenção dos logs depende do plano e das configurações da Vercel. Alertas automáticos e exportação de logs ainda não estão configurados.
 - Se `APP_ORIGIN` estiver definido, ele deve corresponder à origem usada pelo navegador para enviar eventos.
 
+## Verificação automática de disponibilidade
+
+O workflow **Production health** no GitHub Actions consulta `/api/health` e `/login` a cada 30 minutos. Ele repete a verificação até três vezes antes de marcar a execução como falha. Também pode ser executado manualmente pela aba Actions.
+
+O GitHub pode atrasar execuções agendadas e desativá-las após 60 dias sem atividade em repositórios públicos. As notificações de falha dependem das preferências da conta associada ao agendamento em [GitHub Notifications](https://github.com/settings/notifications). Verifique **Actions** e habilite e-mail para workflows com falha.
+
+Essa verificação cobre disponibilidade HTTP e o formato da resposta de saúde. Falhas de IA ou eventos registrados apenas nos logs exigem acompanhamento dos logs ou um serviço de alertas adicional. Alertas nativos de anomalia da Vercel exigem Pro ou Enterprise com Observability Plus.
+
 ## Verificação local
 
 Execute `npm test`, `npx tsc --noEmit`, `npm run lint -- --quiet` e `npm run build`. Os testes de ingestão simulam a autenticação e não enviam eventos à Vercel.
