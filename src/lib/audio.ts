@@ -250,6 +250,7 @@ interface SpeechRecognitionInstance {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 }
 
 interface SpeechRecognitionConstructor {
@@ -266,7 +267,7 @@ declare global {
 export function startSpeechRecognition(
   lang: string = "en-US",
   callbacks: SpeechRecognitionResultListener
-): { stop: () => void } | null {
+): { stop: () => void; dispose: () => void } | null {
   if (typeof window === "undefined") return null;
 
   const SpeechRecognitionClass =
@@ -286,7 +287,7 @@ export function startSpeechRecognition(
     let interimTranscript = "";
     let finalTranscript = "";
 
-    for (let i = event.resultIndex; i < event.results.length; ++i) {
+    for (let i = 0; i < event.results.length; ++i) {
       if (event.results[i].isFinal) {
         finalTranscript += event.results[i][0].transcript;
       } else {
@@ -294,7 +295,7 @@ export function startSpeechRecognition(
       }
     }
 
-    const currentText = (finalTranscript || interimTranscript).trim();
+    const currentText = `${finalTranscript} ${interimTranscript}`.trim();
     if (currentText) {
       callbacks.onResult(currentText, Boolean(finalTranscript));
     }
@@ -319,6 +320,15 @@ export function startSpeechRecognition(
   }
 
   return {
+    dispose: () => {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        if (recognition.abort) recognition.abort();
+        else recognition.stop();
+      } catch {}
+    },
     stop: () => {
       try {
         recognition.stop();

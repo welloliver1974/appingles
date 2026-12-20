@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import {
   X,
   Award,
@@ -29,6 +30,15 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
   const [fullTranscript, setFullTranscript] = useState("");
   const [timerSeconds, setTimerSeconds] = useState(60);
   const [aiReport, setAiReport] = useState<EvaluationReport | null>(null);
+  const recognition = useRef<ReturnType<typeof startSpeechRecognition>>(null);
+  const dialogRef = useDialogFocus(isOpen, onClose);
+  useEffect(() => {
+    if (!isOpen) return;
+    return () => {
+      recognition.current?.dispose();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -50,26 +60,30 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
     setTimerSeconds(60);
     setUserSpeech("");
     setFullTranscript("");
+    setAiReport(null);
     const introAudio = "Part 1: Introduction and interview. Please tell me about your job and what skills are most important for your day-to-day work.";
     playPronunciation(introAudio, 0.95, "en-GB");
   };
 
   const toggleRecording = () => {
     if (isRecording) {
+      recognition.current?.stop();
       setIsRecording(false);
     } else {
       setIsRecording(true);
-      startSpeechRecognition("en-US", {
+      recognition.current = startSpeechRecognition("en-US", {
         onResult: (text) => {
           setUserSpeech(text);
         },
         onError: () => setIsRecording(false),
         onEnd: () => setIsRecording(false),
       });
+      if (!recognition.current) setIsRecording(false);
     }
   };
 
   const handleAdvanceToPart2 = () => {
+    recognition.current?.dispose();
     setIsRecording(false);
     setFullTranscript((prev) => prev + " [Part 1]: " + userSpeech);
     setExamStep("part2");
@@ -80,6 +94,7 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
   };
 
   const handleFinishExam = async () => {
+    recognition.current?.dispose();
     setIsRecording(false);
     const completeSpeech = fullTranscript + " [Part 2]: " + userSpeech;
     setExamStep("evaluating");
@@ -93,7 +108,7 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
           messages: [
             {
               role: "user",
-              content: completeSpeech.trim() || "Candidate answered about engineering challenges and cloud architecture resilience.",
+              content: completeSpeech.trim(),
             },
           ],
           scenarioId: `Official ${examType.toUpperCase()} Speaking Simulation`,
@@ -117,18 +132,11 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
     }
   };
 
-  const calculatedBand = aiReport
-    ? Math.max(5.0, Math.min(9.0, Number(((aiReport.overallScore / 10) * 9.0).toFixed(1))))
-    : 7.0;
-
-  const calculatedToefl = aiReport
-    ? Math.max(15, Math.min(30, Math.round((aiReport.overallScore / 10) * 30)))
-    : 26;
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
-      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0b0b10] border border-amber-500/40 p-6 sm:p-8 shadow-2xl space-y-6">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Simulado de conversação" tabIndex={-1} className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0b0b10] border border-amber-500/40 p-6 sm:p-8 shadow-2xl space-y-6">
         <button
+          aria-label="Fechar simulado"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
         >
@@ -144,7 +152,7 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
                 <span>SIMULADOR DE CERTIFICAÇÃO INTERNACIONAL</span>
               </div>
               <h2 className="text-2xl font-black text-white tracking-tight mt-2">
-                Simulado Oficial de Speaking (IELTS / TOEFL iBT)
+                Simulado de Speaking (IELTS / TOEFL)
               </h2>
               <p className="text-xs text-zinc-400 mt-1 font-normal">
                 Teste sua fluência sob pressão de tempo com critérios oficiais: Recurso Lexical, Fluência, Precisão Gramatical e Pronúncia.
@@ -193,7 +201,7 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Ao final, a IA emitirá seu <strong>Certificado Digital de Nível CEFR e Band Estimado</strong>.</span>
+                  <span>Ao final, você receberá uma estimativa pedagógica baseada na transcrição.</span>
                 </li>
               </ul>
             </div>
@@ -279,43 +287,49 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
             <div className="w-16 h-16 rounded-full border-4 border-amber-500/20 border-t-amber-400 animate-spin mx-auto" />
             <h3 className="text-lg font-bold text-white">Examinador de IA Avaliando Sua Fala...</h3>
             <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-              Calculando Band Score oficial, precisão gramatical e amplitude lexical segundo a matriz CEFR.
+              Preparando a avaliação da transcrição.
             </p>
           </div>
         )}
 
         {/* Result & Digital Estimation Certificate */}
-        {examStep === "result" && (
+        {examStep === "result" && !aiReport && (
+          <div role="alert" className="space-y-4">
+            <p>Não foi possível obter a avaliação. Verifique a conexão e tente novamente.</p>
+            <Button onClick={() => setExamStep("intro")}>Refazer simulado</Button>
+          </div>
+        )}
+        {examStep === "result" && aiReport && (
           <div className="space-y-6 text-center">
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-b from-[#18150c] to-[#0d0d14] border border-amber-400/50 shadow-2xl space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400 mx-auto flex items-center justify-center text-amber-300 shadow-lg shadow-amber-500/20">
                 <Award className="w-8 h-8" />
               </div>
 
-              <h2 className="text-2xl font-black text-white">Certificado de Nível Estimado</h2>
+              <h2 className="text-2xl font-black text-white">Resultado estimado</h2>
               <p className="text-xs text-zinc-300">
-                Avaliação automatizada segundo os critérios oficiais do Quadro Europeu Comum (CEFR) e IELTS.
+                Estimativa pedagógica baseada no texto transcrito. Não constitui certificação oficial.
               </p>
 
               {/* Band Score Display */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div className="p-3 rounded-2xl bg-black/40 border border-white/10">
-                  <div className="text-2xl font-black text-amber-400 font-mono">Band {calculatedBand}</div>
-                  <div className="text-[10px] text-zinc-400 mt-0.5">IELTS Speaking Score</div>
+                  <div className="text-2xl font-black text-amber-400 font-mono">{aiReport.overallScore} / 10</div>
+                  <div className="text-[10px] text-zinc-400 mt-0.5">Avaliação geral</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-black/40 border border-white/10">
                   <div className="text-2xl font-black text-emerald-400 font-mono">
-                    {aiReport?.cefrLevel || "B2"}
+                    {aiReport.cefrLevel}
                   </div>
                   <div className="text-[10px] text-zinc-400 mt-0.5">Nível CEFR Equivalente</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-black/40 border border-white/10">
-                  <div className="text-2xl font-black text-cyan-400 font-mono">{calculatedToefl} / 30</div>
-                  <div className="text-[10px] text-zinc-400 mt-0.5">TOEFL iBT Equivalente</div>
+                  <div className="text-2xl font-black text-cyan-400 font-mono">{aiReport.grammarScore} / 10</div>
+                  <div className="text-[10px] text-zinc-400 mt-0.5">Gramática</div>
                 </div>
                 <div className="p-3 rounded-2xl bg-black/40 border border-white/10">
                   <div className="text-2xl font-black text-purple-400 font-mono">
-                    {aiReport?.vocabularyScore ? `${Math.round(aiReport.vocabularyScore * 10)}%` : "85%"}
+                    {aiReport.vocabularyScore} / 10
                   </div>
                   <div className="text-[10px] text-zinc-400 mt-0.5">Recurso Lexical</div>
                 </div>
@@ -324,8 +338,7 @@ export function ExamSimulatorModal({ isOpen, onClose }: ExamSimulatorModalProps)
               <div className="p-4 rounded-2xl bg-white/5 border border-white/5 text-left text-xs text-zinc-300 space-y-1.5">
                 <div className="font-bold text-amber-300">Diagnóstico do Examinador:</div>
                 <p>
-                  {aiReport?.feedbackPt ||
-                    "Você demonstrou boa desenvoltura para articular pensamentos técnicos sem pausas prolongadas. Continue treinando conectivos concessivos e phrasal verbs avançados."}
+                  {aiReport.feedbackPt}
                 </p>
               </div>
             </div>

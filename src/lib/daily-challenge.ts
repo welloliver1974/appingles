@@ -138,13 +138,14 @@ const CHALLENGES_POOL: Record<CEFRLevel, Omit<DailyChallenge, "id" | "dateKey" |
   ],
 };
 
-export function getDailyChallenge(level: CEFRLevel = "B1+"): DailyChallenge {
-  const now = new Date();
+export function getDailyChallenge(level: CEFRLevel = "B1+", now: Date = new Date()): DailyChallenge {
+  if (!Number.isFinite(now.getTime())) throw new RangeError("Data inválida.");
+  if (!Object.prototype.hasOwnProperty.call(CHALLENGES_POOL, level)) level = "B1+";
   const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   
   // Calculate day index for deterministic daily rotation
-  const startOfYear = new Date(now.getFullYear(), 0, 0);
-  const diff = now.getTime() - startOfYear.getTime();
+  const startOfYear = Date.UTC(now.getFullYear(), 0, 0);
+  const diff = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - startOfYear;
   const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
 
   const pool = CHALLENGES_POOL[level] || CHALLENGES_POOL["B1+"];

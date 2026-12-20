@@ -28,6 +28,7 @@ import { WordLookupModal } from "@/components/talk/WordLookupModal";
 import { PronunciationFeedbackModal } from "@/components/talk/PronunciationFeedbackModal";
 import { CustomScenarioModal } from "@/components/talk/CustomScenarioModal";
 import { playPronunciation, startSpeechRecognition } from "@/lib/audio";
+import { readChatStream } from "@/lib/ai/chat-stream";
 import { createClient } from "@/lib/supabase/client";
 import confetti from "canvas-confetti";
 
@@ -70,8 +71,17 @@ export default function TalkPage() {
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationReport, setEvaluationReport] = useState<EvaluationReport | null>(null);
 
-  const speechRecognizerRef = useRef<{ stop: () => void } | null>(null);
+  const speechRecognizerRef = useRef<{ stop: () => void; dispose: () => void } | null>(null);
+  const speechVersionRef = useRef(0);
+  const requestRef = useRef<AbortController | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => () => {
+    requestRef.current?.abort();
+    speechVersionRef.current += 1;
+    speechRecognizerRef.current?.dispose();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
 
   const [messages, setMessages] = useState<MessageItem[]>([
     {
@@ -110,6 +120,7 @@ export default function TalkPage() {
 
     // Se já estiver falando essa mesma mensagem, cancela/pausa
     if (isAiSpeaking && playingMessageId === msgId) {
+      speechVersionRef.current += 1;
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -118,6 +129,7 @@ export default function TalkPage() {
       return;
     }
 
+    const speechVersion = ++speechVersionRef.current;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -128,23 +140,25 @@ export default function TalkPage() {
     const utter = playPronunciation(text, 0.95, persona === "sarah" ? "en-GB" : "en-US", persona);
     if (utter) {
       utter.onend = () => {
+        if (speechVersion !== speechVersionRef.current) return;
         setIsAiSpeaking(false);
         setPlayingMessageId(null);
       };
       utter.onerror = () => {
+        if (speechVersion !== speechVersionRef.current) return;
         setIsAiSpeaking(false);
         setPlayingMessageId(null);
       };
     } else {
-      setTimeout(() => {
-        setIsAiSpeaking(false);
-        setPlayingMessageId(null);
-      }, 2000);
+      setIsAiSpeaking(false);
+      setPlayingMessageId(null);
+      setHintMessage("Voz indisponível neste navegador.");
     }
   };
 
   const handleToggleMute = () => {
     if (autoPlayAudio) {
+      speechVersionRef.current += 1;
       // Cancela qualquer fala ativa imediatamente
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -168,7 +182,7 @@ export default function TalkPage() {
           setInputMessage(transcript);
         },
         onError: (err) => {
-          console.warn("Speech recognition error:", err);
+          setHintMessage(err === "not-allowed" || err === "service-not-allowed" ? "Permita o acesso ao microfone nas configurações do navegador." : "Reconhecimento de voz indisponível. Você pode digitar sua mensagem.");
           setIsRecording(false);
         },
         onEnd: () => {
@@ -176,6 +190,7 @@ export default function TalkPage() {
         },
       });
       speechRecognizerRef.current = recognizer;
+      if (!recognizer) setIsRecording(false);
     }
   };
 
@@ -190,7 +205,7 @@ export default function TalkPage() {
 
     const userText = inputMessage.trim();
     const userMsg: MessageItem = {
-      id: String(Date.now()),
+      id: crypto.randomUUID(),
       sender: "user",
       content: userText,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -201,7 +216,7 @@ export default function TalkPage() {
     setInputMessage("");
     setIsGenerating(true);
 
-    const aiMsgId = String(Date.now() + 1);
+    const aiMsgId = crypto.randomUUID();
     const aiMsgPlaceholder: MessageItem = {
       id: aiMsgId,
       sender: "ai",
@@ -218,8 +233,11 @@ export default function TalkPage() {
       }));
 
 
+      const controller = new AbortController();
+      requestRef.current = controller;
       const res = await fetch("/api/ai/chat", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: chatPayload,
@@ -268,45 +286,12 @@ export default function TalkPage() {
         throw new Error("Corpo da resposta vazio.");
       }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder("utf-8");
       let fullAiText = "";
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith(":")) continue;
-          if (trimmed === "data: [DONE]") break;
-
-          if (trimmed.startsWith("data: ")) {
-            try {
-              const data = JSON.parse(trimmed.slice(6));
-              if (data.error) {
-                fullAiText = `⚠️ Erro do provedor de IA: ${data.error}`;
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === aiMsgId ? { ...msg, content: fullAiText } : msg
-                  )
-                );
-              } else if (data.content) {
-                fullAiText += data.content;
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === aiMsgId ? { ...msg, content: fullAiText } : msg
-                  )
-                );
-              }
-            } catch {}
-          }
-        }
+      for await (const chunk of readChatStream(res.body)) {
+        fullAiText += chunk;
+        setMessages((prev) => prev.map((msg) =>
+          msg.id === aiMsgId ? { ...msg, content: fullAiText } : msg
+        ));
       }
 
       setIsGenerating(false);
@@ -314,6 +299,7 @@ export default function TalkPage() {
         handleSpeakText(fullAiText);
       }
     } catch (err: unknown) {
+      if (requestRef.current?.signal.aborted) return;
       console.error("AI response error:", err);
       const errorMsg = err instanceof Error ? err.message : "Erro desconhecido de conexão com a IA.";
 
@@ -343,6 +329,8 @@ export default function TalkPage() {
         )
       );
       setIsGenerating(false);
+    } finally {
+      requestRef.current = null;
     }
   };
 
@@ -379,7 +367,10 @@ export default function TalkPage() {
         }),
       });
 
-      if (!res.ok) throw new Error("Não foi possível avaliar a sessão. Verifique sua configuração de IA.");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Não foi possível avaliar a sessão. Tente novamente.");
+      }
       const reportData = await res.json();
       setEvaluationReport(reportData);
       setIsReportModalOpen(true);
@@ -390,6 +381,7 @@ export default function TalkPage() {
       });
     } catch (err) {
       console.error("Error evaluating session:", err);
+      setHintMessage(err instanceof Error ? err.message : "Não foi possível avaliar a sessão. Tente novamente.");
     } finally {
       setIsEvaluating(false);
     }
@@ -699,11 +691,11 @@ export default function TalkPage() {
                   {msg.sender === "user" && msg.content && (
                     <button
                       type="button"
-                      onClick={() => setPronunciationSentence({ target: msg.content, spoken: msg.content })}
+                      onClick={() => setPronunciationSentence({ target: msg.content, spoken: "" })}
                       className="p-1 rounded-lg text-zinc-950/70 hover:text-zinc-950 hover:bg-black/10 transition-colors cursor-pointer text-[10px] font-mono shrink-0"
-                      title="Analisar precisão da minha pronúncia"
+                      title="Praticar esta frase"
                     >
-                      🎯 Score
+                      🎯 Praticar
                     </button>
                   )}
                 </div>
@@ -810,12 +802,12 @@ export default function TalkPage() {
       />
 
       {/* Phonetic Pronunciation Feedback & Coaching Modal */}
-      <PronunciationFeedbackModal
+      {pronunciationSentence && <PronunciationFeedbackModal
         isOpen={!!pronunciationSentence}
         onClose={() => setPronunciationSentence(null)}
         targetSentence={pronunciationSentence?.target}
         spokenSentence={pronunciationSentence?.spoken}
-      />
+      />}
 
       {/* User-Defined Custom Scenario Creator Modal */}
       <CustomScenarioModal

@@ -141,6 +141,10 @@ Executar `npm ci`, `npm run lint`, `npx tsc --noEmit`, testes adicionados e `npm
 | Etapa | Estado | Evidência |
 | --- | --- | --- |
 | Auditoria local | Concluída | Leitura, lint, TypeScript e tentativa de build |
-| Correções P0 | Implementadas e migração verificada | Duas credenciais criptografadas e nenhuma na fila antiga. Código local ainda sem deploy. |
-| Correções P1 | Implementadas localmente, validação externa pendente | Build, TypeScript, lint e testes locais aprovados. Aplicar e testar a migração de backup conforme `BACKUP_P1_DEPLOY.md`. Login real e restauração no Supabase ainda precisam de teste. |
-| Melhorias P2 | Pendente | A executar |
+| Correções P0 | Implementadas e migração verificada | Duas credenciais criptografadas e nenhuma na fila antiga. Código enviado no commit `6289a65`. |
+| Correções P1 | Implementadas, validação parcial | Migração verificada por leitura. Usuário confirmou teste manual do aplicativo. Restauração completa ainda precisa de teste. |
+| Melhorias P2 | Implementadas parcialmente | Testes locais e build aprovados. Migração de recompensas e testes em homologação pendentes. |
+
+### Atualização P2
+
+Implementação local iniciada. Há testes automatizados para SRS, desafios, avaliação, streaming e reconhecimento simulado. O progresso de lições e as recompensas usam uma nova migração descrita em `RECOMPENSAS_P2_DEPLOY.md`. A migração e os fluxos reais ainda precisam de teste em homologação. A revisão visual e de acessibilidade em navegadores reais permanece pendente.

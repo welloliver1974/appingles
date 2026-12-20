@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { FlashcardModal } from "@/components/vocabulary/FlashcardModal";
 import { AddWordModal } from "@/components/vocabulary/AddWordModal";
-import { SEED_VOCABULARY } from "@/lib/vocabulary-data";
 import { VocabularyItem } from "@/types/vocabulary";
 import { playPronunciation } from "@/lib/audio";
 import { CEFRLevel } from "@/types/profile";
 import { createClient } from "@/lib/supabase/client";
+import { saveVocabularyReview } from "@/lib/vocabulary-review";
 
 interface DBVocabularyRow {
   id: string;
@@ -37,7 +37,7 @@ interface DBVocabularyRow {
 }
 
 export default function VocabularyPage() {
-  const [items, setItems] = useState<VocabularyItem[]>(SEED_VOCABULARY);
+  const [items, setItems] = useState<VocabularyItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLevel, setSelectedLevel] = useState<string>("ALL");
   const [selectedType, setSelectedType] = useState<string>("ALL");
@@ -46,6 +46,11 @@ export default function VocabularyPage() {
   // Modals
   const [isFlashcardOpen, setIsFlashcardOpen] = useState(false);
   const [isAddWordOpen, setIsAddWordOpen] = useState(false);
+
+  const handleRate = async (item: VocabularyItem, rating: number) => {
+    const updated = await saveVocabularyReview(item, rating);
+    setItems((previous) => previous.map((entry) => entry.id === item.id ? updated : entry));
+  };
 
   useEffect(() => {
     async function loadVocabulary() {
@@ -81,11 +86,6 @@ export default function VocabularyPage() {
           }
         }
 
-        // Fallback to local cache if offline or unauthenticated
-        const saved = localStorage.getItem("english-lab-vocab-items");
-        if (saved) {
-          setItems(JSON.parse(saved));
-        }
       } catch (err) {
         console.error("Error loading vocabulary:", err);
       }
@@ -334,6 +334,7 @@ export default function VocabularyPage() {
 
       {/* Modals */}
       <FlashcardModal
+        onRate={handleRate}
         isOpen={isFlashcardOpen}
         onClose={() => setIsFlashcardOpen(false)}
         items={filteredItems.length > 0 ? filteredItems : items}

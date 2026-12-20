@@ -28,6 +28,12 @@ Module._load = function(request, parent, isMain) {
 };
 const security = require('../src/lib/ai/server-security.ts');
 const config = { provider: 'openai', model: 'test-model', apiKey: 'fake-key' };
+const evaluationReport = {
+  cefrLevel: 'B1', overallScore: 8, fluencyScore: 8, vocabularyScore: 8,
+  grammarScore: 8, naturalnessScore: 8, confidenceScore: 8,
+  feedbackPt: 'Continue praticando.', strengths: ['Clareza'], improvements: ['Tempos verbais'],
+  sentenceCorrections: [], vocabularyToSave: [],
+};
 
 test('credential encryption authenticates both content and owner', () => {
   process.env.AI_CREDENTIALS_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -103,7 +109,7 @@ test('streaming, evaluation and provider checks work with simulated responses', 
   global.fetch = async (url, options) => {
     if (url.endsWith('/models')) return Response.json({ data: [{ id: 'test-model' }] });
     if (JSON.parse(options.body).stream) return new Response('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\ndata: [DONE]\n\n');
-    return Response.json({ choices: [{ message: { content: '{"overallScore":8}' } }] });
+    return Response.json({ choices: [{ message: { content: JSON.stringify(evaluationReport) } }] });
   };
   const request = body => new Request('https://app.example/api/ai/test', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -117,6 +123,21 @@ test('streaming, evaluation and provider checks work with simulated responses', 
     assert.equal((await models.json()).models[0].id, 'test-model');
     const connection = await require('../src/app/api/ai/test-connection/route.ts').POST(request(config));
     assert.equal((await connection.json()).success, true);
+  } finally { global.fetch = originalFetch; storedConfig = null; }
+});
+
+test('incomplete provider evaluation returns a recoverable error', async () => {
+  authenticated = true; allowed = true;
+  storedConfig = { encrypted_config: security.encryptConfig(config, 'test-user') };
+  const originalFetch = global.fetch;
+  global.fetch = async () => Response.json({ choices: [{ message: { content: '{"overallScore":8}' } }] });
+  try {
+    const response = await require('../src/app/api/ai/evaluate/route.ts').POST(new Request('https://app.example/api/ai/evaluate', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'Hello' }] }),
+    }));
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /Tente novamente/);
   } finally { global.fetch = originalFetch; storedConfig = null; }
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useId } from "react";
+import { useDialogFocus } from "./useDialogFocus";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 
@@ -21,23 +22,9 @@ export function Modal({
   children,
   maxWidth = "md",
 }: ModalProps) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    } else {
-      document.body.style.overflow = "unset";
-    }
-
-    return () => {
-      document.body.style.overflow = "unset";
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  const dialogRef = useDialogFocus(isOpen, onClose);
+  const titleId = useId();
+  const descriptionId = useId();
 
   if (!isOpen) return null;
 
@@ -56,6 +43,10 @@ export function Modal({
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
+        role="dialog" aria-modal="true" tabIndex={-1}
+        aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "Janela de diálogo"}
+        aria-describedby={description ? descriptionId : undefined}
         className={cn(
           "relative w-full max-h-[85dvh] overflow-y-auto bg-[#0d0d14] border border-white/15 shadow-2xl shadow-black/80 rounded-3xl p-5 sm:p-8 z-10 transform transition-all text-white",
           maxWidthStyles[maxWidth]
@@ -63,10 +54,11 @@ export function Modal({
       >
         <div className="flex items-start justify-between mb-5">
           <div>
-            {title && <h3 className="text-xl font-bold text-white tracking-tight">{title}</h3>}
-            {description && <p className="text-xs text-zinc-400 mt-1 font-normal">{description}</p>}
+            {title && <h3 id={titleId} className="text-xl font-bold text-white tracking-tight">{title}</h3>}
+            {description && <p id={descriptionId} className="text-xs text-zinc-400 mt-1 font-normal">{description}</p>}
           </div>
           <button
+            aria-label="Fechar janela"
             onClick={onClose}
             className="text-zinc-400 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
           >

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { claimLearningReward } from "@/lib/learning-rewards";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -25,17 +27,35 @@ export default function LearnPage() {
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
   const [isExamModalOpen, setIsExamModalOpen] = useState(false);
   const [isWritingModalOpen, setIsWritingModalOpen] = useState(false);
-  const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({
-    a1_1: true,
-  });
+  const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
   const [, setTotalXp] = useState(1240);
 
   const levelInfo = LEVEL_METADATA[selectedLevel];
   const levelLessons = CURRICULUM_LESSONS.filter((l) => l.level === selectedLevel);
 
-  const handleCompleteLesson = (lessonId: string, xpEarned: number) => {
-    setCompletedLessons((prev) => ({ ...prev, [lessonId]: true }));
-    setTotalXp((prev) => prev + xpEarned);
+  useEffect(() => {
+    let active = true;
+    async function loadProgress() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_lesson_progress").select("lesson_id,is_completed").eq("user_id", user.id);
+      if (active && data) setCompletedLessons(Object.fromEntries(data.map((row) => [row.lesson_id, !!row.is_completed])));
+    }
+    void loadProgress().catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleCompleteLesson = async (lessonId: string, xpEarned: number) => {
+    try {
+      const result = await claimLearningReward("lesson", lessonId);
+      setCompletedLessons((prev) => ({ ...prev, [lessonId]: true }));
+      if (result.awarded) setTotalXp((prev) => prev + xpEarned);
+      return true;
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Falha ao salvar a lição.");
+      return false;
+    }
   };
 
   const levelProgress = Math.round(
@@ -49,13 +69,13 @@ export default function LearnPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 text-xs font-mono font-bold">
             <GraduationCap className="w-3.5 h-3.5" />
-            <span>TRILHA COMPLETA CEFR (A1 AO C2 + CERTIFICAÇÃO)</span>
+            <span>TRILHA CEFR A1 AO C2</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-2">
             Curso Estruturado & Preparatório
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1 font-normal">
-            Domine do inglês básico ao nível quase nativo com áudio autêntico, prática ativa e simulados de exames internacionais.
+            Pratique inglês com áudio, exercícios e simulados preparatórios.
           </p>
         </div>
 
@@ -83,7 +103,7 @@ export default function LearnPage() {
             className="shadow-lg shadow-amber-500/20 text-xs"
           >
             <ShieldCheck className="w-4 h-4 mr-1.5" />
-            <span>Simulador de Certificação (IELTS/TOEFL)</span>
+            <span>Simulado IELTS/TOEFL</span>
           </Button>
         </div>
       </div>
@@ -210,6 +230,7 @@ export default function LearnPage() {
 
       {/* Lesson Modal */}
       <LessonModal
+        key={activeLesson?.id ?? "closed"}
         isOpen={!!activeLesson}
         onClose={() => setActiveLesson(null)}
         lesson={activeLesson}

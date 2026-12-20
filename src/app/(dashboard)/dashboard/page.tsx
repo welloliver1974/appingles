@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { MissionCard } from "@/components/dashboard/MissionCard";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { EnglishRadar } from "@/components/dashboard/EnglishRadar";
@@ -10,7 +10,6 @@ import { CEFRLevel, SkillRadarData } from "@/types/profile";
 import { VocabularyItem } from "@/types/vocabulary";
 import { playPronunciation } from "@/lib/audio";
 import { createClient } from "@/lib/supabase/client";
-import { SEED_VOCABULARY } from "@/lib/vocabulary-data";
 import {
   Brain,
   ArrowRight,
@@ -21,12 +20,9 @@ import {
   Sparkles,
   CheckCircle2,
 } from "lucide-react";
-import {
-  getDailyChallenge,
-  isDailyChallengeCompleted,
-  markDailyChallengeCompleted,
-  subscribeToDailyChallenges,
-} from "@/lib/daily-challenge";
+import { getDailyChallenge } from "@/lib/daily-challenge";
+import { claimLearningReward } from "@/lib/learning-rewards";
+import { saveVocabularyReview } from "@/lib/vocabulary-review";
 import confetti from "canvas-confetti";
 import Link from "next/link";
 
@@ -49,7 +45,7 @@ interface DBVocabItem {
 export default function DashboardPage() {
   const [level, setLevel] = useState<CEFRLevel>("B1+");
   const [isSRSModalOpen, setIsSRSModalOpen] = useState(false);
-  const [srsItems, setSrsItems] = useState<VocabularyItem[]>(SEED_VOCABULARY.slice(0, 4));
+  const [srsItems, setSrsItems] = useState<VocabularyItem[]>([]);
   const [streakDays, setStreakDays] = useState(5);
   const [userXp, setUserXp] = useState(1240);
   const [userName, setUserName] = useState("Welld");
@@ -64,35 +60,41 @@ export default function DashboardPage() {
   });
 
   const challenge = useMemo(() => getDailyChallenge(level), [level]);
-  const isChallengeDone = useSyncExternalStore(
-    subscribeToDailyChallenges,
-    () => isDailyChallengeCompleted(challenge.id),
-    () => false,
-  );
+  const [claimedDate, setClaimedDate] = useState<string | null>(null);
+  const [claimPending, setClaimPending] = useState(false);
+  const handleRate = async (item: VocabularyItem, rating: number) => {
+    const updated = await saveVocabularyReview(item, rating);
+    setSrsItems((previous) => previous.map((entry) => entry.id === item.id ? updated : entry));
+  };
+  const isChallengeDone = claimedDate === challenge.dateKey;
 
-  const handleCompleteChallenge = async () => {
-    if (isChallengeDone) return;
-    markDailyChallengeCompleted(challenge.id);
-    setUserXp((prev) => prev + challenge.xpReward);
-
-    confetti({
-      particleCount: 70,
-      spread: 80,
-      origin: { y: 0.6 },
-      colors: ["#f59e0b", "#10b981", "#ffffff"],
-    });
-
-    try {
+  useEffect(() => {
+    let active = true;
+    async function loadClaim() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from("profiles").upsert({
-          id: user.id,
-          xp_points: userXp + challenge.xpReward,
-          updated_at: new Date().toISOString(),
-        });
+      if (!user) return;
+      const { data } = await supabase.from("learning_reward_claims").select("reward_key")
+        .eq("user_id", user.id).eq("reward_key", `daily:${challenge.dateKey}`).maybeSingle();
+      if (active && data) setClaimedDate(challenge.dateKey);
+    }
+    void loadClaim().catch(() => {});
+    return () => { active = false; };
+  }, [challenge.dateKey]);
+
+  const handleCompleteChallenge = async () => {
+    if (isChallengeDone || claimPending) return;
+    setClaimPending(true);
+    try {
+      const result = await claimLearningReward("daily", challenge.dateKey);
+      setClaimedDate(challenge.dateKey);
+      setUserXp(result.xp_points);
+      if (result.awarded) {
+        confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 }, colors: ["#f59e0b", "#10b981", "#ffffff"] });
       }
-    } catch {}
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Falha ao salvar o desafio.");
+    } finally { setClaimPending(false); }
   };
 
 
@@ -122,6 +124,8 @@ export default function DashboardPage() {
             .from("user_vocabulary")
             .select("*")
             .eq("user_id", user.id)
+            .or(`next_review_at.is.null,next_review_at.lte.${new Date().toISOString()}`)
+            .order("next_review_at", { ascending: true, nullsFirst: true })
             .limit(4);
 
           if (vocab && vocab.length > 0) {
@@ -225,6 +229,7 @@ export default function DashboardPage() {
             {!isChallengeDone ? (
               <button
                 onClick={handleCompleteChallenge}
+                disabled={claimPending}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-amber-500/20 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4 fill-zinc-950" />
@@ -410,6 +415,7 @@ export default function DashboardPage() {
 
       {/* Spaced Repetition Modal */}
       <FlashcardModal
+        onRate={handleRate}
         isOpen={isSRSModalOpen}
         onClose={() => setIsSRSModalOpen(false)}
         items={srsItems}

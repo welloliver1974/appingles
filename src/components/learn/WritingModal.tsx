@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { createClient } from "@/lib/supabase/client";
+import { claimLearningReward } from "@/lib/learning-rewards";
 import { CEFRLevel } from "@/types/profile";
 
 export interface WritingPrompt {
@@ -250,24 +251,13 @@ Evaluate strictly and return a JSON object without markdown code blocks, backtic
         colors: ["#f59e0b", "#10b981", "#ffffff"],
       });
 
-      // Bonus XP persistence
       try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: prof } = await supabase
-            .from("profiles")
-            .select("xp_points")
-            .eq("id", user.id)
-            .single();
-          const curXp = prof?.xp_points || 1240;
-          await supabase.from("profiles").upsert({
-            id: user.id,
-            xp_points: curXp + 50,
-            updated_at: new Date().toISOString(),
-          });
-        }
-      } catch {}
+        const now = new Date();
+        const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        await claimLearningReward("writing", dateKey);
+      } catch {
+        alert("O texto foi avaliado, mas não foi possível salvar o bônus de hoje.");
+      }
     } catch (err: unknown) {
       console.error("Writing evaluation error:", err);
       alert("Não foi possível avaliar o texto no momento. Verifique sua chave de IA nas Configurações.");

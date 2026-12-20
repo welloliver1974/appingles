@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { aiError, loadAIConfig, prepareAIRequest, validateMessages } from "@/lib/ai/server-security";
+import { aiError, loadAIConfig, prepareAIRequest, RequestError, validateMessages } from "@/lib/ai/server-security";
+import { parseEvaluationReport } from "@/lib/ai/evaluation-report";
 import { AIRouter } from "@/lib/ai/router";
 import { ChatMessage } from "@/lib/ai/types";
-import { EvaluationReport } from "@/types/conversation";
 
 export async function POST(req: Request) {
   try {
@@ -23,7 +23,7 @@ ${messages.map((m: ChatMessage) => `${m.role.toUpperCase()}: ${m.content}`).join
 
 Respond ONLY with a valid, raw JSON object (without markdown code blocks, backticks, or extra text) following this exact schema:
 {
-  "cefrLevel": "B1+" | "B2" | "A2" | "C1",
+  "cefrLevel": "A1" | "A2" | "B1" | "B1+" | "B2" | "C1" | "C2",
   "overallScore": number between 1.0 and 10.0 (e.g. 8.5),
   "fluencyScore": number between 1.0 and 10.0,
   "vocabularyScore": number between 1.0 and 10.0,
@@ -74,8 +74,11 @@ Respond ONLY with a valid, raw JSON object (without markdown code blocks, backti
       cleanJson = cleanJson.substring(firstBrace, lastBrace + 1);
     }
 
-    const report: EvaluationReport = JSON.parse(cleanJson);
-    return NextResponse.json(report);
+    try {
+      return NextResponse.json(parseEvaluationReport(cleanJson));
+    } catch {
+      throw new RequestError(502, "A avaliação veio incompleta. Tente novamente.");
+    }
   } catch (error: unknown) {
     return aiError(error);
   }

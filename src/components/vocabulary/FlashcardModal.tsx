@@ -12,7 +12,7 @@ interface FlashcardModalProps {
   isOpen: boolean;
   onClose: () => void;
   items: VocabularyItem[];
-  onRate?: (itemId: string, rating: number) => void;
+  onRate: (item: VocabularyItem, rating: number) => Promise<void>;
 }
 
 export function FlashcardModal({
@@ -24,14 +24,17 @@ export function FlashcardModal({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const currentItem = items[currentIndex];
 
   const handleScore = useCallback(
-    (score: number) => {
-      if (onRate && currentItem) {
-        onRate(currentItem.id, score);
-      }
+    async (score: number) => {
+      if (isSaving || !currentItem) return;
+      setIsSaving(true);
+      try { await onRate(currentItem, score); }
+      catch (error) { alert(error instanceof Error ? error.message : "Falha ao salvar a revisão."); return; }
+      finally { setIsSaving(false); }
 
       if (currentIndex + 1 < items.length) {
         setIsFlipped(false);
@@ -47,7 +50,7 @@ export function FlashcardModal({
         } catch {}
       }
     },
-    [currentIndex, currentItem, items.length, onRate]
+    [currentIndex, currentItem, items.length, onRate, isSaving]
   );
 
   // Keyboard shortcut support: Space to flip, 1-4 to rate
@@ -55,6 +58,7 @@ export function FlashcardModal({
     if (!isOpen || isCompleted) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && (e.target.matches("input, textarea, select, button, a") || e.target.isContentEditable)) return;
       if (e.code === "Space") {
         e.preventDefault();
         setIsFlipped((prev) => !prev);
@@ -112,7 +116,7 @@ export function FlashcardModal({
                   </h2>
                   <div className="flex items-center justify-center gap-2">
                     <span className="text-sm font-mono text-amber-400/90">
-                      {currentItem.contextNote || "/ˈæktʃu.ə.li/"}
+                      {currentItem.phoneticIpa || ""}
                     </span>
                     <button
                       onClick={(e) => {
@@ -180,21 +184,21 @@ export function FlashcardModal({
                   className="p-3 rounded-2xl bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all cursor-pointer flex flex-col items-center gap-1"
                 >
                   <span>2. Difícil</span>
-                  <span className="text-[10px] opacity-60">3 dias</span>
+                  <span className="text-[10px] opacity-60">Difícil</span>
                 </button>
                 <button
                   onClick={() => handleScore(3)}
                   className="p-3 rounded-2xl bg-blue-950/40 hover:bg-blue-900/50 border border-blue-500/30 text-blue-300 text-xs font-bold transition-all cursor-pointer flex flex-col items-center gap-1"
                 >
                   <span>3. Bom</span>
-                  <span className="text-[10px] opacity-60">7 dias</span>
+                  <span className="text-[10px] opacity-60">Bom</span>
                 </button>
                 <button
                   onClick={() => handleScore(4)}
                   className="p-3 rounded-2xl bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all cursor-pointer flex flex-col items-center gap-1"
                 >
                   <span>4. Fácil</span>
-                  <span className="text-[10px] opacity-60">14 dias</span>
+                  <span className="text-[10px] opacity-60">Fácil</span>
                 </button>
               </div>
             </div>
@@ -217,10 +221,10 @@ export function FlashcardModal({
             <Sparkles className="w-8 h-8" />
           </div>
           <h3 className="text-2xl font-bold text-zinc-100">
-            Revisão Concluída com Sucesso!
+            {items.length ? "Revisão concluída!" : "Nenhuma palavra disponível"}
           </h3>
           <p className="text-sm text-zinc-400 max-w-sm mx-auto">
-            Você reforçou a memória ativa de <strong>{items.length} palavras</strong>. Os intervalos de repetição foram recalculados.
+            {items.length ? `Os intervalos de ${items.length} palavras foram recalculados.` : "Adicione palavras ao vocabulário ou volte quando houver revisões pendentes."}
           </p>
           <Button variant="glow" onClick={handleClose} className="mt-4">
             Voltar ao Banco de Vocabulário

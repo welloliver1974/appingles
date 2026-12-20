@@ -12,6 +12,7 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { Lesson } from "@/types/curriculum";
 import { playPronunciation } from "@/lib/audio";
 import confetti from "canvas-confetti";
@@ -21,7 +22,7 @@ interface LessonModalProps {
   isOpen: boolean;
   onClose: () => void;
   lesson: Lesson | null;
-  onCompleteLesson: (lessonId: string, xpEarned: number) => void;
+  onCompleteLesson: (lessonId: string, xpEarned: number) => Promise<boolean>;
 }
 
 export function LessonModal({
@@ -34,6 +35,8 @@ export function LessonModal({
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [exerciseFeedback, setExerciseFeedback] = useState<Record<string, boolean>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const dialogRef = useDialogFocus(isOpen && !!lesson, onClose);
 
   if (!isOpen || !lesson) return null;
 
@@ -52,7 +55,8 @@ export function LessonModal({
     setSelectedAnswers((prev) => ({ ...prev, [exerciseId]: answer }));
   };
 
-  const handleCheckExercises = () => {
+  const handleCheckExercises = async () => {
+    if (isSaving) return;
     const feedback: Record<string, boolean> = {};
     lesson.exercises.forEach((ex) => {
       if (ex.correctAnswer) {
@@ -68,6 +72,10 @@ export function LessonModal({
     const allCorrect = Object.values(feedback).every((v) => v);
 
     if (allCorrect) {
+      setIsSaving(true);
+      const saved = await onCompleteLesson(lesson.id, lesson.xpReward);
+      setIsSaving(false);
+      if (!saved) return;
       confetti({
         particleCount: 50,
         spread: 70,
@@ -75,15 +83,15 @@ export function LessonModal({
         colors: ["#f59e0b", "#10b981", "#ffffff"],
       });
       setActiveStep("completed");
-      onCompleteLesson(lesson.id, lesson.xpReward);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
-      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0b0b10] border border-amber-500/40 p-6 sm:p-8 shadow-2xl space-y-6">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Lição" tabIndex={-1} className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0b0b10] border border-amber-500/40 p-6 sm:p-8 shadow-2xl space-y-6">
         {/* Close Button */}
         <button
+          aria-label="Fechar lição"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
         >

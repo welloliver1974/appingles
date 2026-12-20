@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useEffect, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -18,7 +18,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { playPronunciation, startSpeechRecognition } from "@/lib/audio";
 import { CEFRLevel } from "@/types/profile";
 import confetti from "canvas-confetti";
-import { createClient } from "@/lib/supabase/client";
+import { claimLearningReward } from "@/lib/learning-rewards";
 
 interface Question {
   id: number;
@@ -96,6 +96,11 @@ function PlacementTestContent() {
   const [isRecording, setIsRecording] = useState(false);
   const [speakingTranscript, setSpeakingTranscript] = useState("");
   const [calculatedLevel, setCalculatedLevel] = useState<CEFRLevel>("B1+");
+  const recognitionRef = useRef<{ stop: () => void; dispose: () => void } | null>(null);
+  useEffect(() => () => {
+    recognitionRef.current?.dispose();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
 
   const currentQ = PLACEMENT_QUESTIONS[currentQuestionIndex];
 
@@ -128,18 +133,22 @@ function PlacementTestContent() {
 
   const toggleRecording = () => {
     if (isRecording) {
+      recognitionRef.current?.stop();
       setIsRecording(false);
     } else {
       setIsRecording(true);
-      startSpeechRecognition("en-US", {
+      recognitionRef.current = startSpeechRecognition("en-US", {
         onResult: (text) => setSpeakingTranscript(text),
         onError: () => setIsRecording(false),
         onEnd: () => setIsRecording(false),
       });
+      if (!recognitionRef.current) setIsRecording(false);
     }
   };
 
   const handleFinishSpeaking = async () => {
+    recognitionRef.current?.stop();
+    setIsRecording(false);
     // Calculate estimated CEFR level based on quiz score + speaking length
     let finalLvl: CEFRLevel = "A1";
     if (score === 1) finalLvl = "A2";
@@ -163,25 +172,10 @@ function PlacementTestContent() {
 
     // Persist new level and +100 XP to Supabase
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: currentProfile } = await supabase
-          .from("profiles")
-          .select("xp_points")
-          .eq("id", user.id)
-          .single();
-
-        const currentXp = currentProfile?.xp_points || 1240;
-        await supabase.from("profiles").upsert({
-          id: user.id,
-          cefr_level: finalLvl,
-          xp_points: currentXp + 100,
-          updated_at: new Date().toISOString(),
-        });
-      }
+        await claimLearningReward("placement", "initial", finalLvl);
     } catch (err) {
       console.warn("Could not save placement test level to Supabase:", err);
+      alert("Não foi possível salvar o nível. Verifique a conexão e tente novamente.");
     }
   };
 
@@ -204,8 +198,8 @@ function PlacementTestContent() {
             </h1>
             <p className="text-sm text-zinc-300 max-w-lg mx-auto font-normal">
               {isOnboarding
-                ? "Em apenas 3 minutos, descobrimos exatamente seu nível do A1 ao C2 para que suas conversas com o tutor de IA e missões diárias comecem no ponto ideal."
-                : "Descubra com precisão matemática em qual nível do A1 ao C2 você ou seu filho estão para calibrar o tutor de IA e as missões diárias."}
+                ? "Este diagnóstico rápido estima seu nível para ajustar as conversas e missões diárias."
+              : "Estime seu nível de inglês para ajustar o tutor e as missões diárias."}
             </p>
           </div>
 

@@ -21,6 +21,11 @@ export function calculateSM2(
   },
   rating: SRSRating
 ): SRSCardState {
+  if (![1, 2, 3, 4].includes(rating) || !Number.isSafeInteger(currentState.repetitionCount) || currentState.repetitionCount < 0 ||
+    !Number.isSafeInteger(currentState.intervalDays) || currentState.intervalDays < 0 ||
+    !Number.isFinite(currentState.easeFactor) || currentState.easeFactor < 1.3) {
+    throw new RangeError("Estado ou avaliação de revisão inválidos.");
+  }
   let { repetitionCount, intervalDays, easeFactor } = currentState;
 
   // Grade mapping for SM-2 formula:
@@ -72,5 +77,5 @@ export function isDueForReview(nextReviewDateStr: string): boolean {
   if (!nextReviewDateStr) return true;
   const reviewDate = new Date(nextReviewDateStr);
   const now = new Date();
-  return reviewDate <= now;
+  return !Number.isFinite(reviewDate.getTime()) || reviewDate <= now;
 }

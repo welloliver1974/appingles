@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import {
   CheckCircle2,
   AlertCircle,
@@ -52,6 +53,7 @@ export function SessionReportModal({
   durationMinutes,
 }: SessionReportModalProps) {
   const [savedWords, setSavedWords] = useState<Record<string, boolean>>({});
+  const dialogRef = useDialogFocus(isOpen && !!report, onClose);
 
   if (!isOpen || !report) return null;
 
@@ -76,9 +78,10 @@ export function SessionReportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0b0b10] border border-amber-500/40 p-6 sm:p-8 shadow-2xl space-y-6">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Relatório da sessão" tabIndex={-1} className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0b0b10] border border-amber-500/40 p-6 sm:p-8 shadow-2xl space-y-6">
         {/* Close Button */}
         <button
+          aria-label="Fechar relatório"
           onClick={onClose}
           className="absolute top-5 right-5 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
         >
