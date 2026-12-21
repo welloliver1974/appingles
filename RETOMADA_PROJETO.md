@@ -36,8 +36,10 @@
 - Criada migração para histórico de notas com acesso por usuário e suporte no backup.
 - Migração aplicada no Supabase App Ingles. Tabela, RLS, duas políticas e função de restauração verificadas por consulta.
 - Consulte `PLANO_ESTUDOS_P4.md` para a ordem de publicação e homologação.
-- Deploy Vercel pronto em https://app-ingles-sable.vercel.app. Saúde e login verificados por HTTP. Homologação autenticada do plano e do backup ainda pendente.
+- Deploy Vercel pronto em https://app-ingles-sable.vercel.app. Saúde e login verificados por HTTP.
+- Em sessão autenticada, o painel carregou, a seleção de tempo mudou a sugestão e o link abriu a lição correta. A exportação de backup retornou perfil, lições, vocabulário e avaliações sem campos de credenciais. A conta não tinha histórico de avaliações nem revisões pendentes.
+- Teste adicional no Supabase com papel autenticado e `ROLLBACK` passou para inserção de notas, isolamento por RLS e restauração repetida sem duplicação. A integração com o provedor de IA e a exibição de histórico preenchido continuam sem teste real.
 
 ## Próxima etapa
 
-Acompanhar os logs de produção e escolher as próximas melhorias de produto conforme o uso real.
+O próximo trabalho proposto é P5, metas semanais. O P6 fica para depois. Consulte `CONTINUAR_P5.md` para o estado, as tarefas e os critérios de conclusão.

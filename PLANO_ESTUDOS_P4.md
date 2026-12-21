@@ -11,4 +11,10 @@ As notas são estimativas da avaliação por IA. O histórico guarda apenas nív
 3. O commit `88b62ea` foi publicado na Vercel. Finalize uma conversa com avaliação em uma conta de teste.
 4. Volte ao painel e confira as notas, a recomendação, os links e a exportação e restauração do backup.
 
+## Validação em produção
+
+O painel autenticado, a mudança de duração, a abertura da lição e o formato da exportação foram conferidos. A conta usada não tinha avaliações ou revisões pendentes.
+
+Uma verificação adicional no Supabase passou em transação revertida. Foram testados a inserção de notas com papel autenticado, o bloqueio de leitura e inserção de outro usuário e a restauração repetida sem duplicação. Nenhum registro do teste foi mantido. A chamada real ao provedor de IA e a recomendação visual com histórico preenchido seguem sem homologação autenticada.
+
 Sem a migração, o painel informa que o histórico está indisponível e usa os demais dados. O backup exige a nova migração.

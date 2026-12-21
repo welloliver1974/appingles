@@ -37,3 +37,20 @@ test('assessment storage includes scores only', () => {
   assert.equal(row.fluency_score, 6);
   assert.doesNotMatch(JSON.stringify(row), /private transcript/);
 });
+
+test('grammar and vocabulary scores select the corresponding practice', () => {
+  const scores = { overall_score: 7, fluency_score: 8, vocabulary_score: 8, grammar_score: 4, naturalness_score: 8 };
+  const input = { level: 'B1', minutes: 30, dueCount: 0, lessons, completed: [] };
+  const grammar = buildStudyPlan({ ...input, scores });
+  assert.equal(grammar[0].kind, 'lesson');
+  assert.match(grammar[0].reason, /gramática/);
+  const vocabulary = buildStudyPlan({ ...input, scores: { ...scores, grammar_score: 8, vocabulary_score: 3 } });
+  assert.equal(vocabulary[0].kind, 'review');
+  assert.match(vocabulary[0].reason, /menor nota/);
+});
+
+test('completed lessons and invalid scores do not create false recommendations', () => {
+  const plan = buildStudyPlan({ level: 'B1', minutes: 20, dueCount: 0, lessons, completed: ['b1_1', 'b1_2'],
+    scores: { overall_score: 8, fluency_score: NaN, vocabulary_score: 0, grammar_score: 11, naturalness_score: Infinity } });
+  assert.ok(plan.every((step) => step.kind !== 'lesson' && step.kind !== 'review'));
+});
