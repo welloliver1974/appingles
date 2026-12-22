@@ -18,24 +18,40 @@ import confetti from "canvas-confetti";
 
 
 export interface EvaluationReport {
+  cefrLevel?: string;
+  overallScore?: number;
   fluencyScore: number;
   vocabularyScore: number;
   grammarScore: number;
   naturalnessScore: number;
   confidenceScore: number;
-  whatYouDidWell: string[];
-  whatToImprove: string[];
-  extractedVocabulary: Array<{
+  feedbackPt?: string;
+  strengths?: string[];
+  improvements?: string[];
+  sentenceCorrections?: Array<{
+    original: string;
+    suggested: string;
+    explanationPt: string;
+  }>;
+  vocabularyToSave?: Array<{
+    word: string;
+    phoneticIpa?: string;
+    translationPt: string;
+    exampleEn: string;
+  }>;
+  whatYouDidWell?: string[];
+  whatToImprove?: string[];
+  extractedVocabulary?: Array<{
     word: string;
     translationPt: string;
     context: string;
   }>;
-  corrections: Array<{
+  corrections?: Array<{
     originalText: string;
     improvedText: string;
     explanationPt: string;
-    severity: "critical" | "important" | "minor";
-    category: "grammar" | "vocabulary" | "naturalness";
+    severity?: "critical" | "important" | "minor";
+    category?: "grammar" | "vocabulary" | "naturalness";
   }>;
 }
 
@@ -69,14 +85,36 @@ export function SessionReportModal({
     });
   };
 
+  const toPercent = (score: number) =>
+    Number.isFinite(score) ? (score <= 10 ? Math.round(score * 10) : Math.round(score)) : 0;
+
+  const fluencyPct = toPercent(report.fluencyScore);
+  const vocabularyPct = toPercent(report.vocabularyScore);
+  const grammarPct = toPercent(report.grammarScore);
+  const naturalnessPct = toPercent(report.naturalnessScore);
+  const confidencePct = toPercent(report.confidenceScore);
+
   const averageScore = Math.round(
-    (report.fluencyScore +
-      report.vocabularyScore +
-      report.grammarScore +
-      report.naturalnessScore +
-      report.confidenceScore) /
-      5
+    (fluencyPct + vocabularyPct + grammarPct + naturalnessPct + confidencePct) / 5
   );
+
+  const whatYouDidWell = report.whatYouDidWell ?? report.strengths ?? [];
+  const whatToImprove = report.whatToImprove ?? report.improvements ?? [];
+  const corrections =
+    report.corrections ??
+    (report.sentenceCorrections ?? []).map((c) => ({
+      originalText: c.original,
+      improvedText: c.suggested,
+      explanationPt: c.explanationPt,
+      category: "grammar" as const,
+    }));
+  const extractedVocabulary =
+    report.extractedVocabulary ??
+    (report.vocabularyToSave ?? []).map((v) => ({
+      word: v.word,
+      translationPt: v.translationPt,
+      context: v.exampleEn,
+    }));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
@@ -119,11 +157,11 @@ export function SessionReportModal({
         {/* Scores Breakdown Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
           {[
-            { label: "Fluência", score: report.fluencyScore, color: "text-amber-400" },
-            { label: "Vocabulário", score: report.vocabularyScore, color: "text-emerald-400" },
-            { label: "Gramática", score: report.grammarScore, color: "text-cyan-400" },
-            { label: "Naturalidade", score: report.naturalnessScore, color: "text-purple-400" },
-            { label: "Confiança", score: report.confidenceScore, color: "text-amber-300" },
+            { label: "Fluência", score: fluencyPct, color: "text-amber-400" },
+            { label: "Vocabulário", score: vocabularyPct, color: "text-emerald-400" },
+            { label: "Gramática", score: grammarPct, color: "text-cyan-400" },
+            { label: "Naturalidade", score: naturalnessPct, color: "text-purple-400" },
+            { label: "Confiança", score: confidencePct, color: "text-amber-300" },
           ].map((item, idx) => (
             <div key={idx} className="p-3 rounded-2xl bg-white/5 border border-white/5">
               <div className={`text-xl font-black font-mono ${item.color}`}>{item.score}%</div>
@@ -141,7 +179,7 @@ export function SessionReportModal({
               <span>O que você fez muito bem:</span>
             </div>
             <ul className="space-y-1.5 text-xs text-zinc-300">
-              {report.whatYouDidWell.map((pt, i) => (
+              {whatYouDidWell.map((pt, i) => (
                 <li key={i} className="flex items-start gap-1.5">
                   <span className="text-emerald-400 font-bold">•</span>
                   <span>{pt}</span>
@@ -157,7 +195,7 @@ export function SessionReportModal({
               <span>Pontos para calibrar no próximo treino:</span>
             </div>
             <ul className="space-y-1.5 text-xs text-zinc-300">
-              {report.whatToImprove.map((pt, i) => (
+              {whatToImprove.map((pt, i) => (
                 <li key={i} className="flex items-start gap-1.5">
                   <span className="text-amber-400 font-bold">•</span>
                   <span>{pt}</span>
@@ -168,13 +206,13 @@ export function SessionReportModal({
         </div>
 
         {/* Pedagogical Corrections (Original vs Improved) */}
-        {report.corrections && report.corrections.length > 0 && (
+        {corrections.length > 0 && (
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 font-mono">
               Calibração de Frases (Você disse vs Melhor forma natural)
             </h4>
             <div className="space-y-2.5">
-              {report.corrections.map((corr, i) => (
+              {corrections.map((corr, i) => (
                 <div
                   key={i}
                   className="p-4 rounded-2xl bg-[#14141e] border border-white/10 space-y-2"
@@ -182,7 +220,7 @@ export function SessionReportModal({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-red-400 font-mono line-through">❌ {corr.originalText}</span>
                     <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 text-[10px] font-mono uppercase">
-                      {corr.category}
+                      {corr.category || "grammar"}
                     </span>
                   </div>
                   <div className="text-xs text-emerald-300 font-semibold flex items-center gap-1.5">
@@ -204,7 +242,7 @@ export function SessionReportModal({
         )}
 
         {/* Extracted Vocabulary ready to add to SRS */}
-        {report.extractedVocabulary && report.extractedVocabulary.length > 0 && (
+        {extractedVocabulary.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 font-mono flex items-center gap-1.5">
@@ -214,7 +252,7 @@ export function SessionReportModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {report.extractedVocabulary.map((item, i) => (
+              {extractedVocabulary.map((item, i) => (
                 <div
                   key={i}
                   className="p-3 rounded-2xl bg-[#14141e] border border-white/10 flex flex-col justify-between"

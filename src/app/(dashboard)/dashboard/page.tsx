@@ -167,26 +167,34 @@ export default function DashboardPage() {
     loadDashboardData();
   }, []);
 
-  // Compute current week calendar days dynamically
-  const today = new Date();
-  const currentDayIndex = today.getDay(); // 0 is Sunday, 1 is Monday...
-  const mondayOffset = currentDayIndex === 0 ? -6 : 1 - currentDayIndex;
-  const mondayDate = new Date(today);
-  mondayDate.setDate(today.getDate() + mondayOffset);
-
+  // Compute current week calendar days on the client to avoid SSR/client timezone mismatch
   const dayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-  const weekDays = dayNames.map((name, i) => {
-    const d = new Date(mondayDate);
-    d.setDate(mondayDate.getDate() + i);
-    const isPast = d < today && d.toDateString() !== today.toDateString();
-    const isToday = d.toDateString() === today.toDateString();
-    return {
-      day: name,
-      date: String(d.getDate()).padStart(2, "0"),
-      completed: isPast,
-      isToday,
-    };
-  });
+  const [weekDays, setWeekDays] = useState(() =>
+    dayNames.map((name) => ({ day: name, date: "--", completed: false, isToday: false }))
+  );
+
+  useEffect(() => {
+    const today = new Date();
+    const currentDayIndex = today.getDay(); // 0 is Sunday, 1 is Monday...
+    const mondayOffset = currentDayIndex === 0 ? -6 : 1 - currentDayIndex;
+    const mondayDate = new Date(today);
+    mondayDate.setDate(today.getDate() + mondayOffset);
+
+    setWeekDays(
+      ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((name, i) => {
+        const d = new Date(mondayDate);
+        d.setDate(mondayDate.getDate() + i);
+        const isPast = d < today && d.toDateString() !== today.toDateString();
+        const isToday = d.toDateString() === today.toDateString();
+        return {
+          day: name,
+          date: String(d.getDate()).padStart(2, "0"),
+          completed: isPast,
+          isToday,
+        };
+      })
+    );
+  }, []);
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
