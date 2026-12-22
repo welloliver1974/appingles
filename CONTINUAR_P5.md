@@ -13,7 +13,7 @@
 - P0 a P4 implementados e publicados. O código P4 está no commit `88b62ea` e o registro de publicação no `9256e31`.
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
-- Etapa 1, Etapa 2 e **P5 (Etapa 3)** concluídos e validados em produção (`https://app-ingles-sable.vercel.app`, deploy `dpl_HXmSCpAs2NTVpw4NJYVP8MsRnbWR`). `npm test` passou com **37/37 testes**.
+- Etapa 1, Etapa 2 e **P5 (Etapa 3)** concluídos e validados em produção (`https://app-ingles-sable.vercel.app`). Currículo expandido para **42 lições (6 por nível)**. `npm test` passou com **39/39 testes**.
 - A migração aditiva `supabase/migrations/202612220001_weekly_goals.sql` foi aplicada pelo usuário no Supabase App Ingles e validada via interface (edição, persistência após reload e restauração).
 - Fluxo real com provedor de IA validado ponta a ponta (`/settings` com Groq `openai/gpt-oss-120b` → `/talk` streaming + `/api/ai/evaluate` → `SessionReportModal` → `practice_assessments` → `/dashboard` P4 + Radar → `/progress` Radar + Diagnóstico).
 - Consulte `RETOMADA_PROJETO.md`, `PLANO_ESTUDOS_P4.md` e `MONITORAMENTO_P3.md` para os detalhes. O alerta agendado verifica disponibilidade pelo GitHub Actions. Entrega de e-mail depende das preferências da conta responsável pelo agendamento.
@@ -55,7 +55,7 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
 
 ### Etapa 4 — Backlog de produto (pós-P5)
 
-- **Currículo:** expandir o volume de lições em `src/lib/curriculum-data.ts` (hoje cobre A1–C2 + Exam Prep em estrutura enxuta).
+- **Currículo (concluído — 42 lições):** `src/lib/curriculum-data.ts` expandido para **6 lições por nível** (`A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `EXAM_PREP`), mantendo todos os IDs originais intactos e validado por `scripts/test-curriculum.cjs`.
 - **Voz e pronúncia:** manter transparência na UI sobre os limites da Web Speech API (qualidade varia por navegador/SO e o feedback de pronúncia compara transcrições de texto, não fonemas).
 - **P6 — Exercícios personalizados:** propor exercícios a partir de dificuldades verificadas, registrar tentativas e integrar revisão espaçada. Definir o formato e os critérios de avaliação antes de usar respostas de IA. Mostrar evolução por tentativas reais. Planejar depois da entrega do P5.
 
