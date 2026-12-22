@@ -25,12 +25,15 @@ import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 
 export default function ProgressPage() {
-  const [activeTab, setActiveTab] = useState(() => {
-    if (typeof window === "undefined") return "overview";
+  const [activeTab, setActiveTab] = useState("overview");
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get("tab");
-    return tabParam && ["overview", "listening", "writing", "quiz", "history"].includes(tabParam) ? tabParam : "overview";
-  });
+    if (tabParam && ["overview", "listening", "writing", "quiz", "history"].includes(tabParam)) {
+      queueMicrotask(() => setActiveTab(tabParam));
+    }
+  }, []);
   const [userLevel, setUserLevel] = useState<CEFRLevel>("B1+");
   const [totalXp, setTotalXp] = useState(0);
 
