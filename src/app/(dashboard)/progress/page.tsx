@@ -298,9 +298,9 @@ export default function ProgressPage() {
             <span className="text-[10px] font-mono font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 uppercase">
               TREINO ADAPTATIVO POR IA
             </span>
-            <h3 className="text-xl sm:text-2xl font-black text-white">Quiz de Reforço das Suas Lacunas</h3>
+            <h3 className="text-xl sm:text-2xl font-black text-white">Exercícios Personalizados</h3>
             <p className="text-xs text-zinc-300 max-w-lg mx-auto font-normal">
-              A IA cruza suas menores pontuações no Radar e gera exercícios sob medida com foco em <strong>Phrasal Verbs, Conectivos e Regência Preposicional</strong>.
+              Gera questões a partir da sua menor habilidade medida, da trilha <strong>{userLevel}</strong> e do seu vocabulário ativo (SRS), registrando suas tentativas reais.
             </p>
           </div>
 
@@ -311,7 +311,7 @@ export default function ProgressPage() {
               className="px-8 py-3.5 text-xs font-bold shadow-lg shadow-amber-500/20"
             >
               <Zap className="w-4 h-4 mr-1.5 fill-zinc-950" />
-              <span>Iniciar Quiz de Pontos Fracos (+50 XP)</span>
+              <span>Iniciar Treino Personalizado</span>
             </Button>
           </div>
         </div>
@@ -338,7 +338,8 @@ export default function ProgressPage() {
       <WeaknessQuizModal
         isOpen={isWeaknessQuizOpen}
         onClose={() => setIsWeaknessQuizOpen(false)}
-        onRewardXp={(xp) => setTotalXp((prev) => prev + xp)}
+        userLevel={userLevel}
+        radarData={radarData}
       />
     </div>
   );

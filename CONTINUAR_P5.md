@@ -13,7 +13,8 @@
 - P0 a P4 implementados e publicados. O código P4 está no commit `88b62ea` e o registro de publicação no `9256e31`.
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
-- Etapa 1, Etapa 2 e **P5 (Etapa 3)** concluídos e validados em produção (`https://app-ingles-sable.vercel.app`). Currículo expandido para **42 lições (6 por nível)**. `npm test` passou com **39/39 testes**.
+- Etapa 1, Etapa 2, **P5 (Etapa 3)** e expansão de currículo (**42 lições**) concluídos e publicados em produção (`https://app-ingles-sable.vercel.app`).
+- **P6 (exercícios personalizados)** implementado com testes (`npm test` **42/42**). A migração aditiva `supabase/migrations/202612220002_practice_attempts.sql` foi criada e aguarda confirmação para aplicação no Supabase (até lá, o modal exibe feedback seguro da sessão).
 - A migração aditiva `supabase/migrations/202612220001_weekly_goals.sql` foi aplicada pelo usuário no Supabase App Ingles e validada via interface (edição, persistência após reload e restauração).
 - Fluxo real com provedor de IA validado ponta a ponta (`/settings` com Groq `openai/gpt-oss-120b` → `/talk` streaming + `/api/ai/evaluate` → `SessionReportModal` → `practice_assessments` → `/dashboard` P4 + Radar → `/progress` Radar + Diagnóstico).
 - Consulte `RETOMADA_PROJETO.md`, `PLANO_ESTUDOS_P4.md` e `MONITORAMENTO_P3.md` para os detalhes. O alerta agendado verifica disponibilidade pelo GitHub Actions. Entrega de e-mail depende das preferências da conta responsável pelo agendamento.
@@ -57,7 +58,12 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
 
 - **Currículo (concluído — 42 lições):** `src/lib/curriculum-data.ts` expandido para **6 lições por nível** (`A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `EXAM_PREP`), mantendo todos os IDs originais intactos e validado por `scripts/test-curriculum.cjs`.
 - **Voz e pronúncia:** manter transparência na UI sobre os limites da Web Speech API (qualidade varia por navegador/SO e o feedback de pronúncia compara transcrições de texto, não fonemas).
-- **P6 — Exercícios personalizados:** propor exercícios a partir de dificuldades verificadas, registrar tentativas e integrar revisão espaçada. Definir o formato e os critérios de avaliação antes de usar respostas de IA. Mostrar evolução por tentativas reais. Planejar depois da entrega do P5.
+- **P6 — Exercícios personalizados (implementado; migração pendente de aplicação):**
+  - `src/lib/targeted-practice.ts`: gera exercícios determinísticos a partir da menor habilidade medida (`speaking`, `vocabulary`, `grammar`), do currículo verificado (`CURRICULUM_LESSONS`) e do vocabulário ativo do aluno (SRS, quando há ≥ 4 palavras distintas); calcula precisão acumulada e tendência recente via `calculateAttemptStats`.
+  - `src/components/progress/WeaknessQuizModal.tsx`: atualizado para substituir as 4 perguntas fixas por treino personalizado real, integrando atualização automática do SRS em questões de vocabulário e registro de tentativas em `practice_attempts` (com fallback seguro caso a tabela ainda não exista).
+  - `supabase/migrations/202612220002_practice_attempts.sql`: migração aditiva com tabela `practice_attempts` e RLS por usuário (`SELECT`/`INSERT`).
+  - `scripts/test-targeted-practice.cjs`: testes unitários (`npm test` **42/42**).
+  - **Pendente para persistência histórica em produção:** aplicar `supabase/migrations/202612220002_practice_attempts.sql` no projeto Supabase App Ingles.
 
 ## Cuidados na retomada
 
