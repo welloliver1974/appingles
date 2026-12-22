@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { PersonalizedStudyPlan } from "@/components/dashboard/PersonalizedStudyPlan";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { EnglishRadar } from "@/components/dashboard/EnglishRadar";
@@ -168,33 +168,35 @@ export default function DashboardPage() {
   }, []);
 
   // Compute current week calendar days on the client to avoid SSR/client timezone mismatch
-  const dayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-  const [weekDays, setWeekDays] = useState(() =>
-    dayNames.map((name) => ({ day: name, date: "--", completed: false, isToday: false }))
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
   );
-
-  useEffect(() => {
+  const weekDays = useMemo(() => {
+    const dayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    if (!isClient) {
+      return dayNames.map((name) => ({ day: name, date: "--", completed: false, isToday: false }));
+    }
     const today = new Date();
     const currentDayIndex = today.getDay(); // 0 is Sunday, 1 is Monday...
     const mondayOffset = currentDayIndex === 0 ? -6 : 1 - currentDayIndex;
     const mondayDate = new Date(today);
     mondayDate.setDate(today.getDate() + mondayOffset);
 
-    setWeekDays(
-      ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((name, i) => {
-        const d = new Date(mondayDate);
-        d.setDate(mondayDate.getDate() + i);
-        const isPast = d < today && d.toDateString() !== today.toDateString();
-        const isToday = d.toDateString() === today.toDateString();
-        return {
-          day: name,
-          date: String(d.getDate()).padStart(2, "0"),
-          completed: isPast,
-          isToday,
-        };
-      })
-    );
-  }, []);
+    return dayNames.map((name, i) => {
+      const d = new Date(mondayDate);
+      d.setDate(mondayDate.getDate() + i);
+      const isPast = d < today && d.toDateString() !== today.toDateString();
+      const isToday = d.toDateString() === today.toDateString();
+      return {
+        day: name,
+        date: String(d.getDate()).padStart(2, "0"),
+        completed: isPast,
+        isToday,
+      };
+    });
+  }, [isClient]);
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
