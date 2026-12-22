@@ -12,6 +12,7 @@ import {
   PenTool,
 } from "lucide-react";
 import { EnglishRadar } from "@/components/dashboard/EnglishRadar";
+import { WeeklyGoalsCard } from "@/components/dashboard/WeeklyGoalsCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
@@ -246,6 +247,9 @@ export default function ProgressPage() {
               </Link>
             </div>
           </div>
+
+          {/* Weekly Goals & Report (P5) */}
+          <WeeklyGoalsCard />
         </div>
       )}
 

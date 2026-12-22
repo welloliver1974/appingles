@@ -9,11 +9,12 @@
 ## Estado atual
 
 - Projeto local em `E:\Apps\AppIngles`. App em https://app-ingles-sable.vercel.app.
-- Branch `main` sincronizada com `origin/main` no commit `2250924` (`docs: record P4 verification, P5 handoff, and add study plan tests`).
+- Branch `main` sincronizada com `origin/main` após o P5 (ver `git log -n 3`).
 - P0 a P4 implementados e publicados. O código P4 está no commit `88b62ea` e o registro de publicação no `9256e31`.
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
-- Etapa 1 e Etapa 2 concluídas e validadas em produção (`https://app-ingles-sable.vercel.app`). `npm test` passou com **31/31 testes**.
+- Etapa 1, Etapa 2 e código do P5 (Etapa 3) concluídos. `npm test` passou com **37/37 testes**.
+- A migração aditiva `supabase/migrations/202612220001_weekly_goals.sql` foi criada no repositório e aguarda confirmação do projeto Supabase para ser aplicada. Até lá, o painel usa metas padrão (2 lições, 2 avaliações, 10 palavras) com fallback seguro.
 - Fluxo real com provedor de IA validado ponta a ponta (`/settings` com Groq `openai/gpt-oss-120b` → `/talk` streaming + `/api/ai/evaluate` → `SessionReportModal` → `practice_assessments` → `/dashboard` P4 + Radar → `/progress` Radar + Diagnóstico).
 - Consulte `RETOMADA_PROJETO.md`, `PLANO_ESTUDOS_P4.md` e `MONITORAMENTO_P3.md` para os detalhes. O alerta agendado verifica disponibilidade pelo GitHub Actions. Entrega de e-mail depende das preferências da conta responsável pelo agendamento.
 
@@ -39,23 +40,18 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
   - `getDailyChallenge(level)` em `/dashboard` agora roda apenas no cliente via `isClient` (`useSyncExternalStore`) para eliminar o mismatch de hidratação `#418` na virada de dia UTC vs fuso local.
   - Botão `"Concluir e Voltar ao Painel"` no `SessionReportModal` agora fecha o modal e navega para `/dashboard` via `useRouter()`.
 
-### Etapa 3 — P5: metas semanais
+### Etapa 3 — P5: metas semanais (código implementado; migração pendente de aplicação)
 
-O P5 é uma proposta e ainda não foi implementado. Comece inspecionando o código e os dados existentes para evitar duplicar funções.
-
-1. **Metas semanais** — permitir definir objetivos por habilidade, começando pelas que têm dados confiáveis. Mostrar a semana e o período usado. Definir claramente a unidade de cada meta, por exemplo, revisões concluídas ou lições finalizadas.
-2. **Progresso** — contar atividades realmente registradas. Verificar quais datas e eventos já existem em `user_lesson_progress`, `user_vocabulary` e `practice_assessments`. Se faltarem eventos, definir a persistência necessária antes de prometer contagens históricas. Exibir estado sem dados quando não houver evidência.
-3. **Recomendações** — usar notas recentes e revisões pendentes para sugerir foco da semana. Explicar a origem da sugestão e permitir continuar praticando sem avaliação prévia. Não atribuir notas a escuta, leitura ou escrita sem medições correspondentes.
-4. **Relatório semanal** — mostrar metas, atividades e variação das notas quando houver pelo menos duas avaliações comparáveis. Tratar limites de semana e fuso horário de forma consistente.
-5. **Integração** — aproveitar `src/lib/study-plan.ts`, `src/components/dashboard/PersonalizedStudyPlan.tsx` e as telas `/dashboard` e `/progress`. Preservar o plano diário P4.
-
-#### Critérios de conclusão do P5
-
-- Metas são salvas e recuperadas por usuário, quando houver persistência. Toda tabela nova deve ter RLS e migração aditiva revisada.
-- Relatório e contagens refletem dados reais, inclusive semana vazia e virada de semana. Testar usuários isolados, metas inválidas, fuso horário e ausência de avaliações.
-- Incluir os novos dados no backup e restauração transacional quando aplicável. Manter compatibilidade com backups antigos.
-- Testar regras de cálculo com dados sintéticos e validar a interface em sessão de teste. Registrar o que foi observado e o que permanece pendente.
-- Executar `npm test`, `npx tsc --noEmit`, `npm run lint` e `npm run build`. Ler as instruções de `AGENTS.md` e a documentação relevante do Next em `node_modules/next/dist/docs/` antes de alterar código.
+- **Implementado:**
+  - `src/lib/weekly-goals.ts`: `DEFAULT_WEEKLY_GOALS`, `WEEKLY_GOAL_LIMITS`, `validateWeeklyGoals`, `normalizeWeeklyGoalsRow`, `getWeekBounds`, `isWithinWeek` e `buildWeeklyReport` (conta lições finalizadas, conversas avaliadas e palavras distintas com última revisão na semana; calcula `scoreDelta` somente com ≥ 2 avaliações comparáveis; não atribui notas a escuta/leitura/escrita sem medição).
+  - `src/components/dashboard/WeeklyGoalsCard.tsx`: componente reutilizável em `/dashboard` (`compact`) e `/progress` (relatório completo), usando `useSyncExternalStore` para evitar mismatch de fuso horário entre SSR e cliente. Inclui editor de metas por usuário com fallback seguro caso a tabela `weekly_goals` ainda não exista.
+  - `supabase/migrations/202612220001_weekly_goals.sql`: migração aditiva com tabela `weekly_goals`, RLS por usuário e função `restore_learning_backup_with_weekly_goals(p_backup jsonb)` compatível com backups antigos.
+  - `src/lib/learning-backup.ts`: normaliza e valida `weeklyGoals` opcional mantendo compatibilidade com backups `1.0.0` e `2.0.0`.
+  - Testes em `scripts/test-weekly-goals.cjs` e caso de `weeklyGoals` em `scripts/test-backup.cjs` (`npm test` 37/37).
+- **Pendente para finalizar 100% do P5 em produção:**
+  1. Confirmar o projeto Supabase correto e aplicar `supabase/migrations/202612220001_weekly_goals.sql`.
+  2. Testar edição/persistência de `weekly_goals`, isolamento RLS entre usuários e restauração transacional com `ROLLBACK`.
+  3. Opcionalmente atualizar `src/app/api/learning-backup/route.ts` para exportar/restaurar usando `restore_learning_backup_with_weekly_goals` após a migração aplicada.
 
 ### Etapa 4 — Backlog de produto (pós-P5)
 
@@ -65,7 +61,6 @@ O P5 é uma proposta e ainda não foi implementado. Comece inspecionando o códi
 
 ## Cuidados na retomada
 
-- O usuário pediu apenas salvar este contexto para retomar amanhã. As etapas acima aguardam solicitação de implementação.
 - Não sobrescrever alterações locais existentes. Conferir o diff antes de commit ou publicação.
 - Não expor credenciais, transcrições ou dados de alunos em logs e documentação. Usar dados sintéticos nos testes.
 - Para publicar alterações de banco, confirmar o projeto correto e a autorização para aplicar a migração. Registrar a verificação e a publicação separadamente.

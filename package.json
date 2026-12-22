@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test scripts/test-p0.cjs scripts/test-backup.cjs scripts/test-learning.cjs scripts/test-monitoring.cjs scripts/test-production-check.cjs scripts/test-study-plan.cjs scripts/test-skill-radar.cjs"
+    "test": "node --test scripts/test-p0.cjs scripts/test-backup.cjs scripts/test-learning.cjs scripts/test-monitoring.cjs scripts/test-production-check.cjs scripts/test-study-plan.cjs scripts/test-skill-radar.cjs scripts/test-weekly-goals.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { PersonalizedStudyPlan } from "@/components/dashboard/PersonalizedStudyPlan";
+import { WeeklyGoalsCard } from "@/components/dashboard/WeeklyGoalsCard";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { EnglishRadar } from "@/components/dashboard/EnglishRadar";
 import { FlashcardModal } from "@/components/vocabulary/FlashcardModal";
@@ -318,6 +319,9 @@ export default function DashboardPage() {
 
       {/* Main Adaptive Mission Card */}
       <PersonalizedStudyPlan />
+
+      {/* Weekly Goals Overview (P5) */}
+      <WeeklyGoalsCard compact />
 
       {/* 2-Column Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

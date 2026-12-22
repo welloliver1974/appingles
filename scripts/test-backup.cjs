@@ -34,6 +34,19 @@ test('backs up assessment scores without accepting ownership or invalid grades',
   assert.ok(!('user_id' in backup.assessments[0]));
   assert.throws(() => normalizeLearningBackup({ version: '2.0.0', vocabulary: [], assessments: [{ ...assessment, grammar_score: 11 }] }));
 });
+test('normalizes optional weeklyGoals and rejects out-of-range targets', () => {
+  const backup = normalizeLearningBackup({
+    version: '2.0.0',
+    vocabulary: [],
+    weeklyGoals: { user_id: 'other', lessons_target: 3, assessments_target: 2, vocabulary_target: 15 },
+  });
+  assert.deepEqual(backup.weeklyGoals, { lessons_target: 3, assessments_target: 2, vocabulary_target: 15 });
+  assert.throws(() => normalizeLearningBackup({
+    version: '2.0.0',
+    vocabulary: [],
+    weeklyGoals: { lessons_target: 99, assessments_target: 2, vocabulary_target: 15 },
+  }));
+});
 test('only permits internal redirect paths', () => {
   for (const value of ['https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example']) assert.equal(safeNextPath(value), '/dashboard');
   assert.equal(safeNextPath('/test?onboarding=true'), '/test?onboarding=true');

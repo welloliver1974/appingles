@@ -81,5 +81,11 @@ export function normalizeLearningBackup(input: unknown) {
       fluency_score: requiredScore(a.fluency_score), vocabulary_score: requiredScore(a.vocabulary_score),
       grammar_score: requiredScore(a.grammar_score), naturalness_score: requiredScore(a.naturalness_score), created_at: createdAt };
   });
-  return { profile, vocabulary, lessons, assessments };
+  const wg = b.weeklyGoals != null ? record(b.weeklyGoals) : null;
+  const weeklyGoals = wg ? {
+    lessons_target: number(wg.lessons_target ?? wg.lessonsTarget, 2, 0, 30),
+    assessments_target: number(wg.assessments_target ?? wg.assessmentsTarget, 2, 0, 30),
+    vocabulary_target: number(wg.vocabulary_target ?? wg.vocabularyTarget, 10, 0, 200),
+  } : null;
+  return { profile, vocabulary, lessons, assessments, ...(weeklyGoals ? { weeklyGoals } : {}) };
 }
