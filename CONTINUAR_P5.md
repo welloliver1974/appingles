@@ -4,12 +4,12 @@
 > 1. Rode `git status -sb` antes de editar.
 > 2. Leia `AGENTS.md` e a documentação relevante do Next.js em `node_modules/next/dist/docs/` antes de alterar código.
 > 3. Consulte `RETOMADA_PROJETO.md` se precisar do histórico P0–P4.
-> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 4 — Backlog / P6: exercícios personalizados**).
+> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: prioridade remanescente — Voz e pronúncia, ver Etapa 5**).
 
 ## Estado atual
 
 - Projeto local em `E:\Apps\AppIngles`. App em https://app-ingles-sable.vercel.app.
-- Branch `main` sincronizada com `origin/main` após o P5 (ver `git log -n 3`).
+- Branch `main` sincronizada com `origin/main` em `8288dec` (P6, currículo de 42 lições e fix de hidratação `#418` em `/progress`).
 - P0 a P4 implementados e publicados. O código P4 está no commit `88b62ea` e o registro de publicação no `9256e31`.
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
@@ -21,7 +21,7 @@
 
 ## Próxima sessão — Prioridades na ordem sugerida
 
-Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK multi-provedor com credenciais criptografadas, RLS, backup transacional, SRS, streaming em `/talk`, plano diário P4 e monitoramento). O maior salto de valor agora não é criar novas telas, e sim eliminar os últimos dados hardcoded, validar a IA real ponta a ponta e fechar o ciclo semanal de evolução (P5).
+Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK multi-provedor com credenciais criptografadas, RLS, backup transacional, SRS, streaming em `/talk`, plano diário P4 e monitoramento). As Etapas 1–3 e o P6 foram concluídos (dados reais no radar, validação da IA real ponta a ponta, metas semanais P5, currículo de 42 lições e exercícios personalizados). O backlog remanescente está na Etapa 5 (voz e pronúncia).
 
 ### Etapa 1 — Concluída: dados reais no radar e remoção de fallbacks hardcoded
 
@@ -54,14 +54,17 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
   - `/progress`: relatório completo idêntico ao `/dashboard`; edição de metas (`2 → 3`), salvamento (`"Metas semanais salvas!"`), persistência após reload e restauração (`3 → 2`) confirmados no Supabase com zero erros no console.
 - **Backup integrado:** `src/app/api/learning-backup/route.ts` agora exporta `weeklyGoals` e restaura usando `restore_learning_backup_with_weekly_goals`.
 
-### Etapa 4 — Backlog de produto (pós-P5)
+### Etapa 4 — Concluída: currículo (42 lições) e P6 — exercícios personalizados
 
 - **Currículo (concluído — 42 lições):** `src/lib/curriculum-data.ts` expandido para **6 lições por nível** (`A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `EXAM_PREP`), mantendo todos os IDs originais intactos e validado por `scripts/test-curriculum.cjs`.
-- **Voz e pronúncia:** manter transparência na UI sobre os limites da Web Speech API (qualidade varia por navegador/SO e o feedback de pronúncia compara transcrições de texto, não fonemas).
-- **P6 — Exercícios personalizados (implementado; migração pendente de aplicação):**
+- **P6 — Exercícios personalizados (concluído e publicado; migração aplicada):**
   - `src/lib/targeted-practice.ts`: gera exercícios determinísticos a partir da menor habilidade medida (`speaking`, `vocabulary`, `grammar`), do currículo verificado (`CURRICULUM_LESSONS`) e do vocabulário ativo do aluno (SRS, quando há ≥ 4 palavras distintas); calcula precisão acumulada e tendência recente via `calculateAttemptStats`.
   - `src/components/progress/WeaknessQuizModal.tsx`: atualizado para substituir as 4 perguntas fixas por treino personalizado real, integrando atualização automática do SRS em questões de vocabulário e registro de tentativas em `practice_attempts` (com fallback seguro caso a tabela ainda não exista).
-  - `supabase/migrations/202612220002_practice_attempts.sql`: aplicada pelo usuário no Supabase App Ingles sem erros (`practice_attempts` com RLS por usuário para `SELECT`/`INSERT`).
+  - `supabase/migrations/202612220002_practice_attempts.sql`: aplicada pelo usuário no Supabase App Ingles sem erros (`practice_attempts` com RLS por usuário para `SELECT`/`INSERT`), registrada no commit `b189595`.
+
+### Etapa 5 — Prioridade remanescente: voz e pronúncia
+
+- Manter transparência na UI sobre os limites da Web Speech API (qualidade varia por navegador/SO e o feedback de pronúncia compara transcrições de texto, não fonemas).
 
 ## Cuidados na retomada
 
