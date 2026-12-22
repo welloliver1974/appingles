@@ -8,6 +8,7 @@ import { FlashcardModal } from "@/components/vocabulary/FlashcardModal";
 import { VoiceOrb } from "@/components/ui/VoiceOrb";
 import { CEFRLevel, SkillRadarData } from "@/types/profile";
 import { VocabularyItem } from "@/types/vocabulary";
+import { EMPTY_SKILL_RADAR, buildSkillRadar } from "@/lib/skill-radar";
 import { playPronunciation } from "@/lib/audio";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -46,18 +47,12 @@ export default function DashboardPage() {
   const [level, setLevel] = useState<CEFRLevel>("B1+");
   const [isSRSModalOpen, setIsSRSModalOpen] = useState(false);
   const [srsItems, setSrsItems] = useState<VocabularyItem[]>([]);
-  const [streakDays, setStreakDays] = useState(5);
-  const [userXp, setUserXp] = useState(1240);
-  const [userName, setUserName] = useState("Welld");
+  const [streakDays, setStreakDays] = useState(0);
+  const [userXp, setUserXp] = useState(0);
+  const [userName, setUserName] = useState("");
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState(20);
 
-  const [radarData] = useState<SkillRadarData>({
-    speaking: 72,
-    vocabulary: 68,
-    listening: 78,
-    grammar: 82,
-    reading: 85,
-    writing: 74,
-  });
+  const [radarData, setRadarData] = useState<SkillRadarData>(EMPTY_SKILL_RADAR);
 
   const challenge = useMemo(() => getDailyChallenge(level), [level]);
   const [claimedDate, setClaimedDate] = useState<string | null>(null);
@@ -114,9 +109,26 @@ export default function DashboardPage() {
 
           if (profile) {
             if (profile.cefr_level) setLevel(profile.cefr_level as CEFRLevel);
-            if (profile.streak_days !== undefined) setStreakDays(profile.streak_days || 1);
-            if (profile.xp_points !== undefined) setUserXp(profile.xp_points || 100);
-            if (profile.full_name) setUserName(profile.full_name.split(" ")[0]);
+            if (profile.streak_days !== undefined && profile.streak_days !== null) setStreakDays(profile.streak_days);
+            if (profile.xp_points !== undefined && profile.xp_points !== null) setUserXp(profile.xp_points);
+            if (profile.daily_goal_minutes) setDailyGoalMinutes(profile.daily_goal_minutes);
+            const firstName =
+              profile.full_name?.split(" ")[0] ||
+              user.user_metadata?.full_name?.split(" ")[0] ||
+              "";
+            setUserName(firstName);
+          }
+
+          // 1b. Load latest practice assessments for skill radar
+          const { data: assessments, error: assessmentsError } = await supabase
+            .from("practice_assessments")
+            .select("overall_score,fluency_score,vocabulary_score,grammar_score,naturalness_score")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(5);
+
+          if (!assessmentsError && assessments) {
+            setRadarData(buildSkillRadar(assessments));
           }
 
           // 2. Load user vocabulary
@@ -183,7 +195,7 @@ export default function DashboardPage() {
         userName={userName}
         targetLevel={level}
         streakDays={streakDays}
-        dailyGoalMinutes={20}
+        dailyGoalMinutes={dailyGoalMinutes}
       />
 
       {/* Quick Action Cards - 4 Key Pillars */}

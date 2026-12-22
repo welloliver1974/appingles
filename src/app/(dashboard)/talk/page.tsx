@@ -70,6 +70,7 @@ export default function TalkPage() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationReport, setEvaluationReport] = useState<EvaluationReport | null>(null);
+  const [userName, setUserName] = useState("");
 
   const speechRecognizerRef = useRef<{ stop: () => void; dispose: () => void } | null>(null);
   const speechVersionRef = useRef(0);
@@ -83,12 +84,38 @@ export default function TalkPage() {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    async function loadUserName() {
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user || !active) return;
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .single();
+        if (!active) return;
+        const firstName =
+          profile?.full_name?.split(" ")[0] ||
+          user.user_metadata?.full_name?.split(" ")[0] ||
+          "";
+        setUserName(firstName);
+      } catch {
+        // Leave fallback empty if profile lookup fails
+      }
+    }
+    void loadUserName();
+    return () => { active = false; };
+  }, []);
+
   const [messages, setMessages] = useState<MessageItem[]>([
     {
       id: "1",
       sender: "ai",
       content:
-        "Hello Welld! Good to connect today. What are the key technical challenges you've been tackling on your current project?",
+        "Hello! Good to connect today. What are the key technical challenges you've been tackling on your current project?",
       timestamp: "14:20",
     },
   ]);
@@ -792,6 +819,7 @@ export default function TalkPage() {
         onClose={() => setIsReportModalOpen(false)}
         report={evaluationReport}
         durationMinutes={Math.max(1, Math.round(secondsElapsed / 60))}
+        userName={userName}
       />
 
       {/* Contextual Touch Dictionary Modal */}

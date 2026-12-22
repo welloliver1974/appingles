@@ -2,27 +2,27 @@
 
 import React from "react";
 import { SkillRadarData, CEFRLevel } from "@/types/profile";
+import {
+  EMPTY_SKILL_RADAR,
+  formatRadarScore,
+  getRadarSummary,
+} from "@/lib/skill-radar";
 
 interface EnglishRadarProps {
-  data: SkillRadarData;
+  data?: SkillRadarData;
   size?: number;
   currentLevel?: CEFRLevel;
 }
 
 export function EnglishRadar({
-  data = {
-    speaking: 65,
-    vocabulary: 70,
-    listening: 75,
-    grammar: 80,
-    reading: 85,
-    writing: 70,
-  },
+  data = EMPTY_SKILL_RADAR,
   size = 280,
   currentLevel = "B1+",
 }: EnglishRadarProps) {
   const center = size / 2;
   const radius = center * 0.72;
+  const summary = getRadarSummary(data);
+  const hasMeasurements = summary.measuredCount > 0;
 
   const skills: Array<{ label: string; key: keyof SkillRadarData; angle: number }> = [
     { label: "Speaking", key: "speaking", angle: 0 },
@@ -54,11 +54,12 @@ export function EnglishRadar({
       .join(" ");
   };
 
-  // Student skill data polygon points
+  // Student skill data polygon points (measured skills scaled; null stays near center)
   const dataPoints = skills
     .map((s) => {
-      const score = data[s.key] || 50;
-      const normalizedScore = Math.max(10, Math.min(100, score)) / 100;
+      const score = data[s.key];
+      const normalizedScore =
+        score === null ? 0.08 : Math.max(10, Math.min(100, score)) / 100;
       const { x, y } = getCoordinates(s.angle, radius * normalizedScore);
       return `${x},${y}`;
     })
@@ -105,18 +106,21 @@ export function EnglishRadar({
             );
           })}
 
-          {/* Student Filled Data Polygon Area */}
-          <polygon
-            points={dataPoints}
-            fill="url(#radarGradient)"
-            stroke="#f59e0b"
-            strokeWidth="2.5"
-            className="transition-all duration-700 filter drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]"
-          />
+          {/* Student Filled Data Polygon Area (only when at least one skill is measured) */}
+          {hasMeasurements && (
+            <polygon
+              points={dataPoints}
+              fill="url(#radarGradient)"
+              stroke="#f59e0b"
+              strokeWidth="2.5"
+              className="transition-all duration-700 filter drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]"
+            />
+          )}
 
-          {/* Skill Data Point Dots */}
+          {/* Skill Data Point Dots (only for measured skills) */}
           {skills.map((s, idx) => {
-            const score = data[s.key] || 50;
+            const score = data[s.key];
+            if (score === null) return null;
             const normalizedScore = Math.max(10, Math.min(100, score)) / 100;
             const { x, y } = getCoordinates(s.angle, radius * normalizedScore);
             return (
@@ -136,6 +140,7 @@ export function EnglishRadar({
           {/* Skill Axis Text Labels */}
           {skills.map((s, idx) => {
             const { x, y } = getCoordinates(s.angle, radius + 20);
+            const score = data[s.key];
             return (
               <text
                 key={idx}
@@ -143,12 +148,12 @@ export function EnglishRadar({
                 y={y}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill="#a1a1aa"
+                fill={score === null ? "#71717a" : "#a1a1aa"}
                 fontSize="10"
                 fontFamily="inherit"
                 fontWeight="600"
               >
-                {s.label} ({data[s.key]}%)
+                {s.label} ({formatRadarScore(score)})
               </text>
             );
           })}
@@ -163,9 +168,23 @@ export function EnglishRadar({
         </svg>
       </div>
 
-      <div className="text-[11px] text-zinc-400 mt-2 text-center font-normal">
-        Média geral: <strong className="text-white font-mono">{Math.round((data.speaking + data.vocabulary + data.listening + data.grammar + data.reading + data.writing) / 6)}%</strong> de proficiência
-      </div>
+      {hasMeasurements ? (
+        <div className="text-[11px] text-zinc-400 mt-2 text-center font-normal space-y-0.5">
+          <div>
+            Média das habilidades medidas ({summary.measuredCount}/6):{" "}
+            <strong className="text-white font-mono">{summary.averageScore}%</strong>
+          </div>
+          {summary.measuredCount < 6 && (
+            <div className="text-[10px] text-zinc-500">
+              Escuta, leitura e escrita ainda sem medição.
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="text-[11px] text-zinc-400 mt-2 text-center font-normal">
+          Sem avaliações ainda — finalize uma conversa no chat para medir suas competências.
+        </div>
+      )}
     </div>
   );
 }

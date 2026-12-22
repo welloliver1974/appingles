@@ -21,9 +21,9 @@ export function VoiceOrb({
   isActive = false,
   onOrbClick,
   statusText = "Tutor de IA Pronto",
-  userName = "Welld",
+  userName = "",
   targetLevel = "B1+",
-  streakDays = 5,
+  streakDays = 0,
   dailyGoalMinutes = 20,
 }: VoiceOrbProps) {
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -42,7 +42,7 @@ export function VoiceOrb({
 
     setIsSpeaking(true);
     const audio = playPronunciation(
-      `Hello ${userName}! I'm Sarah, your British English tutor. Ready to practice your spoken English towards level ${targetLevel}?`,
+      `${userName ? `Hello ${userName}!` : "Hello!"} I'm Sarah, your British English tutor. Ready to practice your spoken English towards level ${targetLevel}?`,
       0.95,
       "en-GB"
     );
@@ -89,7 +89,13 @@ export function VoiceOrb({
           <span>{isSpeaking ? "Sarah Falando..." : statusText}</span>
         </div>
         <h3 className="text-lg font-black text-white tracking-tight">
-          Welcome back, <span className="text-amber-400">{userName}</span>!
+          {userName ? (
+            <>
+              Welcome back, <span className="text-amber-400">{userName}</span>!
+            </>
+          ) : (
+            "Welcome back!"
+          )}
         </h3>
         <p className="text-xs text-zinc-400 font-normal">
           Meta ativa: <strong>Nível {targetLevel}</strong> • {dailyGoalMinutes} min diários • <strong>{streakDays} dias</strong> de ofensiva

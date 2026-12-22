@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { AIProviderType } from "@/types/ai";
 import { CEFRLevel, SkillRadarData } from "@/types/profile";
+import { EMPTY_SKILL_RADAR, buildSkillRadar } from "@/lib/skill-radar";
 import { createClient } from "@/lib/supabase/client";
 import { saveVoicePreferences, loadVoicePreferences, playPronunciation } from "@/lib/audio";
 import { FluencyReportModal } from "@/components/settings/FluencyReportModal";
@@ -106,8 +107,9 @@ export default function SettingsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [dataFeedback, setDataFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const [totalXp, setTotalXp] = useState(1240);
-  const [streakDays, setStreakDays] = useState(5);
+  const [totalXp, setTotalXp] = useState(0);
+  const [streakDays, setStreakDays] = useState(0);
+  const [radarData, setRadarData] = useState<SkillRadarData>(EMPTY_SKILL_RADAR);
 
   useEffect(() => {
     async function loadUserProfileAndAIConfig() {
@@ -133,8 +135,19 @@ export default function SettingsPage() {
             if (profile.email) setEmail(profile.email);
             if (profile.cefr_level) setCefrLevel(profile.cefr_level as CEFRLevel);
             if (profile.daily_goal_minutes) setDailyGoalMinutes(profile.daily_goal_minutes);
+            if (profile.xp_points !== undefined && profile.xp_points !== null) setTotalXp(profile.xp_points);
+            if (profile.streak_days !== undefined && profile.streak_days !== null) setStreakDays(profile.streak_days);
+          }
 
+          const { data: assessments, error: assessmentsError } = await supabase
+            .from("practice_assessments")
+            .select("overall_score,fluency_score,vocabulary_score,grammar_score,naturalness_score")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(5);
 
+          if (!assessmentsError && assessments) {
+            setRadarData(buildSkillRadar(assessments));
           }
         }
       } catch (err) {
@@ -1504,14 +1517,7 @@ export default function SettingsPage() {
         cefrLevel={cefrLevel}
         totalXp={totalXp}
         streakDays={streakDays}
-        radarData={{
-          speaking: 74,
-          vocabulary: 70,
-          listening: 80,
-          grammar: 82,
-          reading: 86,
-          writing: 75,
-        }}
+        radarData={radarData}
       />
     </div>
   );

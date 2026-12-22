@@ -147,27 +147,39 @@ export function FluencyReportModal({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <div className="p-3 rounded-xl bg-[#14141e] border border-white/5 text-center">
                 <span className="text-[10px] text-zinc-400 block font-mono">Speaking (Fala)</span>
-                <span className="text-sm font-black text-amber-400 font-mono">{radarData.speaking}%</span>
+                <span className={`text-sm font-black font-mono ${radarData.speaking !== null ? "text-amber-400" : "text-zinc-500"}`}>
+                  {radarData.speaking !== null ? `${radarData.speaking}%` : "Sem medição"}
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-[#14141e] border border-white/5 text-center">
                 <span className="text-[10px] text-zinc-400 block font-mono">Listening (Escuta)</span>
-                <span className="text-sm font-black text-emerald-400 font-mono">{radarData.listening}%</span>
+                <span className={`text-sm font-black font-mono ${radarData.listening !== null ? "text-emerald-400" : "text-zinc-500"}`}>
+                  {radarData.listening !== null ? `${radarData.listening}%` : "Sem medição"}
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-[#14141e] border border-white/5 text-center">
                 <span className="text-[10px] text-zinc-400 block font-mono">Grammar (Gramática)</span>
-                <span className="text-sm font-black text-cyan-400 font-mono">{radarData.grammar}%</span>
+                <span className={`text-sm font-black font-mono ${radarData.grammar !== null ? "text-cyan-400" : "text-zinc-500"}`}>
+                  {radarData.grammar !== null ? `${radarData.grammar}%` : "Sem medição"}
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-[#14141e] border border-white/5 text-center">
                 <span className="text-[10px] text-zinc-400 block font-mono">Vocabulary (Vocab)</span>
-                <span className="text-sm font-black text-purple-400 font-mono">{radarData.vocabulary}%</span>
+                <span className={`text-sm font-black font-mono ${radarData.vocabulary !== null ? "text-purple-400" : "text-zinc-500"}`}>
+                  {radarData.vocabulary !== null ? `${radarData.vocabulary}%` : "Sem medição"}
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-[#14141e] border border-white/5 text-center">
                 <span className="text-[10px] text-zinc-400 block font-mono">Reading (Leitura)</span>
-                <span className="text-sm font-black text-blue-400 font-mono">{radarData.reading}%</span>
+                <span className={`text-sm font-black font-mono ${radarData.reading !== null ? "text-blue-400" : "text-zinc-500"}`}>
+                  {radarData.reading !== null ? `${radarData.reading}%` : "Sem medição"}
+                </span>
               </div>
               <div className="p-3 rounded-xl bg-[#14141e] border border-white/5 text-center">
                 <span className="text-[10px] text-zinc-400 block font-mono">Writing (Escrita)</span>
-                <span className="text-sm font-black text-yellow-400 font-mono">{radarData.writing}%</span>
+                <span className={`text-sm font-black font-mono ${radarData.writing !== null ? "text-yellow-400" : "text-zinc-500"}`}>
+                  {radarData.writing !== null ? `${radarData.writing}%` : "Sem medição"}
+                </span>
               </div>
             </div>
           </div>

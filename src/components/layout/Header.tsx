@@ -25,8 +25,8 @@ export function Header({
   const router = useRouter();
   const pathname = usePathname();
   const [currentLevel, setCurrentLevel] = useState<CEFRLevel>(propLevel || "B1+");
-  const [streakDays, setStreakDays] = useState(propStreak || 5);
-  const [xpPoints, setXpPoints] = useState(propXp || 1420);
+  const [streakDays, setStreakDays] = useState(propStreak ?? 0);
+  const [xpPoints, setXpPoints] = useState(propXp ?? 0);
   const [userName, setUserName] = useState(propName || "Aluno");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 

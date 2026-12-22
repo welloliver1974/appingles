@@ -17,10 +17,10 @@ export interface UserProfile {
 }
 
 export interface SkillRadarData {
-  speaking: number; // 0 - 100
-  vocabulary: number;
-  listening: number;
-  grammar: number;
-  reading: number;
-  writing: number;
+  speaking: number | null; // 0 - 100 when measured, null when unmeasured
+  vocabulary: number | null;
+  listening: number | null;
+  grammar: number | null;
+  reading: number | null;
+  writing: number | null;
 }

@@ -29,7 +29,7 @@ export default function LearnPage() {
   const [isExamModalOpen, setIsExamModalOpen] = useState(false);
   const [isWritingModalOpen, setIsWritingModalOpen] = useState(false);
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
-  const [, setTotalXp] = useState(1240);
+  const [, setTotalXp] = useState(0);
 
   const levelInfo = LEVEL_METADATA[selectedLevel];
   const levelLessons = CURRICULUM_LESSONS.filter((l) => l.level === selectedLevel);

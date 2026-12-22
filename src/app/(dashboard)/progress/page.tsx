@@ -19,6 +19,7 @@ import { DictationPlayer } from "@/components/listening/DictationPlayer";
 import { WritingModal } from "@/components/learn/WritingModal";
 import { WeaknessQuizModal } from "@/components/progress/WeaknessQuizModal";
 import { SkillRadarData, CEFRLevel } from "@/types/profile";
+import { EMPTY_SKILL_RADAR, buildSkillRadar, getRadarSummary } from "@/lib/skill-radar";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 
@@ -30,16 +31,9 @@ export default function ProgressPage() {
     return tabParam && ["overview", "listening", "writing", "quiz", "history"].includes(tabParam) ? tabParam : "overview";
   });
   const [userLevel, setUserLevel] = useState<CEFRLevel>("B1+");
-  const [totalXp, setTotalXp] = useState(1240);
+  const [totalXp, setTotalXp] = useState(0);
 
-  const [radarData] = useState<SkillRadarData>({
-    speaking: 74,
-    vocabulary: 70,
-    listening: 80,
-    grammar: 82,
-    reading: 86,
-    writing: 75,
-  });
+  const [radarData, setRadarData] = useState<SkillRadarData>(EMPTY_SKILL_RADAR);
 
   const [isWritingModalOpen, setIsWritingModalOpen] = useState(false);
   const [isWeaknessQuizOpen, setIsWeaknessQuizOpen] = useState(false);
@@ -59,7 +53,18 @@ export default function ProgressPage() {
 
           if (profile) {
             if (profile.cefr_level) setUserLevel(profile.cefr_level as CEFRLevel);
-            if (profile.xp_points !== undefined) setTotalXp(profile.xp_points || 100);
+            if (profile.xp_points !== undefined && profile.xp_points !== null) setTotalXp(profile.xp_points);
+          }
+
+          const { data: assessments, error: assessmentsError } = await supabase
+            .from("practice_assessments")
+            .select("overall_score,fluency_score,vocabulary_score,grammar_score,naturalness_score")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(5);
+
+          if (!assessmentsError && assessments) {
+            setRadarData(buildSkillRadar(assessments));
           }
         }
       } catch (err) {
@@ -177,29 +182,59 @@ export default function ProgressPage() {
                 </h3>
 
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-2xl bg-[#14141e] border border-white/5 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-white">Domínio de Reading & Estrutura</span>
-                      <span className="font-mono text-emerald-400 font-bold">{radarData.reading}%</span>
-                    </div>
-                    <p className="text-[11px] text-zinc-400">Excelente compreensão textual sem bloqueios de vocabulário técnico.</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#14141e] border border-white/5 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-white">Compreensão Auditiva (Listening)</span>
-                      <span className="font-mono text-emerald-400 font-bold">{radarData.listening}%</span>
-                    </div>
-                    <p className="text-[11px] text-zinc-400">Boa assimilação de sotaques americano e britânico em velocidades normais.</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-[#14141e] border border-amber-500/20 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-amber-300">Speaking & Espontaneidade (Foco Atual)</span>
-                      <span className="font-mono text-amber-400 font-bold">{radarData.speaking}%</span>
-                    </div>
-                    <p className="text-[11px] text-zinc-400">Pratique 15 min diários no chat com áudio para acelerar o tempo de resposta e eliminar pausas.</p>
-                  </div>
+                  {(() => {
+                    const summary = getRadarSummary(radarData);
+                    if (summary.measuredCount === 0) {
+                      return (
+                        <div className="p-4 rounded-2xl bg-[#14141e] border border-white/5 space-y-1.5">
+                          <div className="text-xs font-bold text-white">Nenhuma competência medida ainda</div>
+                          <p className="text-[11px] text-zinc-400">
+                            Finalize uma conversa avaliada no chat para gerar notas reais de Speaking, Vocabulary e Grammar.
+                          </p>
+                        </div>
+                      );
+                    }
+                    const descriptions: Partial<Record<keyof SkillRadarData, string>> = {
+                      speaking: "Calculado a partir da fluência e naturalidade nas últimas avaliações.",
+                      vocabulary: "Baseado na variedade e adequação lexical registradas nas avaliações.",
+                      grammar: "Baseado na precisão gramatical avaliada nas suas conversas.",
+                    };
+                    return (
+                      <>
+                        {summary.measured.map((skill) => {
+                          const isWeakest = summary.weakest?.key === skill.key;
+                          return (
+                            <div
+                              key={skill.key}
+                              className={`p-3.5 rounded-2xl bg-[#14141e] border space-y-1 ${
+                                isWeakest ? "border-amber-500/30" : "border-white/5"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between text-xs">
+                                <span className={`font-bold ${isWeakest ? "text-amber-300" : "text-white"}`}>
+                                  {skill.label}
+                                  {isWeakest ? " (Foco Atual)" : ""}
+                                </span>
+                                <span
+                                  className={`font-mono font-bold ${
+                                    isWeakest ? "text-amber-400" : "text-emerald-400"
+                                  }`}
+                                >
+                                  {skill.score}%
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-zinc-400">
+                                {descriptions[skill.key] || "Nota baseada nas suas avaliações registradas."}
+                              </p>
+                            </div>
+                          );
+                        })}
+                        <p className="text-[11px] text-zinc-500 px-1">
+                          Listening, Reading e Writing ainda não possuem medições registradas.
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 

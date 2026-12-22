@@ -4,7 +4,7 @@
 > 1. Rode `git status -sb` antes de editar.
 > 2. Leia `AGENTS.md` e a documentação relevante do Next.js em `node_modules/next/dist/docs/` antes de alterar código.
 > 3. Consulte `RETOMADA_PROJETO.md` se precisar do histórico P0–P4.
-> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 1**).
+> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 2 — ou Etapa 3/P5 se preferir ir direto para metas semanais**).
 
 ## Estado atual
 
@@ -14,30 +14,19 @@
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
 - A chamada real ao provedor de IA e o painel com histórico preenchido ainda não foram validados em uma conta de teste. O teste transacional não cobre a chamada ao provedor.
-- `npm test` passou com **28/28 testes** na última verificação (`2250924`). TypeScript, lint e build passaram na publicação P4.
+- `npm test` passou com **31/31 testes** na última verificação (Etapa 1 concluída: `npx tsc --noEmit`, `npm run lint` e `npm run build` também passaram).
 - Consulte `RETOMADA_PROJETO.md`, `PLANO_ESTUDOS_P4.md` e `MONITORAMENTO_P3.md` para os detalhes. O alerta agendado verifica disponibilidade pelo GitHub Actions. Entrega de e-mail depende das preferências da conta responsável pelo agendamento.
 
 ## Próxima sessão — Prioridades na ordem sugerida
 
 Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK multi-provedor com credenciais criptografadas, RLS, backup transacional, SRS, streaming em `/talk`, plano diário P4 e monitoramento). O maior salto de valor agora não é criar novas telas, e sim eliminar os últimos dados hardcoded, validar a IA real ponta a ponta e fechar o ciclo semanal de evolução (P5).
 
-### Etapa 1 — Remover dados hardcoded e conectar métricas reais (prioridade imediata)
+### Etapa 1 — Concluída: dados reais no radar e remoção de fallbacks hardcoded
 
-1. **English Radar (notas fictícias e divergentes):**
-   - `src/app/(dashboard)/dashboard/page.tsx` usa valores fixos: `speaking: 72, vocabulary: 68, listening: 78, grammar: 82, reading: 85, writing: 74`.
-   - `src/app/(dashboard)/progress/page.tsx` usa valores fixos diferentes: `speaking: 74, vocabulary: 70, listening: 80, grammar: 82, reading: 86, writing: 75`.
-   - **O que fazer:** alimentar o radar com dados reais de `practice_assessments` para as habilidades efetivamente medidas e exibir estado neutro / sem medição para habilidades ainda sem coleta real (não inventar notas para escuta, leitura ou escrita sem medição correspondente). Reaproveitar a mesma lógica entre `/dashboard` e `/progress`.
-2. **Fallbacks pessoais hardcoded:**
-   - Remover nome `"Welld"` e valores iniciais fictícios (`streakDays = 5`, `userXp = 1240`) em:
-     - `src/app/(dashboard)/dashboard/page.tsx`
-     - `src/app/(dashboard)/learn/page.tsx` (`totalXp = 1240`)
-     - `src/app/(dashboard)/progress/page.tsx` (`totalXp = 1240`)
-     - `src/app/(dashboard)/talk/page.tsx` (saudação inicial `"Hello Welld!..."`)
-   - **O que fazer:** substituir por dados do perfil autenticado com estado de carregamento ou fallback neutro (ex.: `"Olá!"` / `0` ou skeleton enquanto carrega).
-3. **Critérios de pronto da Etapa 1:**
-   - Nenhum nome pessoal ou nota fictícia visível em contas novas/reais.
-   - Consistência de métricas entre `/dashboard` e `/progress`.
-   - `npm test`, `npx tsc --noEmit`, `npm run lint` e `npm run build` passando.
+- Criado `src/lib/skill-radar.ts` (`EMPTY_SKILL_RADAR`, `buildSkillRadar`, `getRadarSummary`, `formatRadarScore`) e atualizado `SkillRadarData` em `src/types/profile.ts` para aceitar `number | null` (não inventar notas para `listening`, `reading` e `writing` sem medição).
+- `EnglishRadar.tsx`, `/dashboard`, `/progress` e `/settings` (`FluencyReportModal`) agora consultam `practice_assessments` reais e exibem estado neutro/sem medição quando não há avaliações.
+- Removidos fallbacks pessoais/fictícios (`"Welld"`, `1240`, `1420`, `streakDays = 5` e radar fixo) em `/dashboard`, `/learn`, `/progress`, `/settings`, `/talk`, `Header.tsx`, `VoiceOrb.tsx` e `SessionReportModal.tsx`.
+- Adicionados testes unitários em `scripts/test-skill-radar.cjs` (`npm test` 31/31).
 
 ### Etapa 2 — Validação ponta a ponta com provedor de IA real
 

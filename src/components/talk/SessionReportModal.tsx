@@ -44,6 +44,7 @@ interface SessionReportModalProps {
   onClose: () => void;
   report: EvaluationReport | null;
   durationMinutes: number;
+  userName?: string;
 }
 
 export function SessionReportModal({
@@ -51,6 +52,7 @@ export function SessionReportModal({
   onClose,
   report,
   durationMinutes,
+  userName,
 }: SessionReportModalProps) {
   const [savedWords, setSavedWords] = useState<Record<string, boolean>>({});
   const dialogRef = useDialogFocus(isOpen && !!report, onClose);
@@ -96,7 +98,7 @@ export function SessionReportModal({
               <span>RELATÓRIO DE SESSÃO CONCLUÍDA</span>
             </div>
             <h2 className="text-2xl font-black text-white tracking-tight mt-2">
-              Excelente prática, Welld! 🚀
+              {userName ? `Excelente prática, ${userName}! 🚀` : "Excelente prática! 🚀"}
             </h2>
             <p className="text-xs text-zinc-400 mt-1">
               Duração da sessão: <strong>{durationMinutes} minutos</strong> • +75 XP adicionados à sua conta!
