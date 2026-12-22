@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     const messages = validateMessages(body.messages);
     const scenarioId = typeof body.scenarioId === "string" ? body.scenarioId.slice(0, 160) : "General Practice";
     const persona = typeof body.persona === "string" ? body.persona.slice(0, 80) : "Sarah";
-    const activeConfig = { ...await loadAIConfig(user.id), temperature: 0.3, maxTokens: 1000 };
+    const activeConfig = { ...await loadAIConfig(user.id), temperature: 0.3, maxTokens: 2500 };
 
     const evaluationPrompt = `
 You are an expert CEFR English Language Assessor and Pedagogical Coach.
