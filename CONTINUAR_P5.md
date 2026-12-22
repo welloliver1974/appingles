@@ -68,6 +68,7 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
 
 ## Cuidados na retomada
 
+- Leia `AVALIACAO_APP.md` para o parecer geral (pontos fortes, riscos e prioridades sugeridas) registrado em `84a035f`.
 - Não sobrescrever alterações locais existentes. Conferir o diff antes de commit ou publicação.
 - Não expor credenciais, transcrições ou dados de alunos em logs e documentação. Usar dados sintéticos nos testes.
 - Para publicar alterações de banco, confirmar o projeto correto e a autorização para aplicar a migração. Registrar a verificação e a publicação separadamente.
