@@ -17,7 +17,8 @@
 
 ## Fraquezas e riscos
 
-1. **Sem CI rodando `test`/`lint`/`build` a cada push.** Há GitHub Actions para monitoramento, mas os 42 testes só rodam se alguém lembrar. Regressões como o `#418` seriam pegas por um E2E mínimo; hoje dependem de inspeção manual.
+1. **CI existe, mas cobre só o estático/unitário.** `.github/workflows/ci.yml` roda `npm ci`, `npx tsc --noEmit`, `npm run lint`, `npm test` e `npm run build` em push/PR para `main` — e já se pagou: a execução #19 (`4e6499c`) falhou no Lint e o commit seguinte (`a5e6480`) corrigiu; a partir daí todas as execuções passaram (a #31, em `0e37514`, verde em todos os passos). Fica faltando um E2E de navegador: regressões de runtime como o `#418` só aparecem em inspeção manual.
+   - *Correção (22/12/2026): a primeira versão deste parecer dizia "sem CI rodando test/lint/build a cada push" — era incorreto; o workflow já existia no repositório.*
 2. **Testes só unitários, em `node --test` com `.cjs`.** Para 15 mil linhas, 42 testes é pouco, e não existe fluxo ponta a ponta automatizado (login → settings → talk → evaluate → dashboard → progress). `scripts/test-supabase.mjs` nem está no `npm test`.
 3. **Arquivos muito grandes.** `src/app/(dashboard)/settings/page.tsx` tem ~1.395 linhas e `src/lib/curriculum-data.ts` ~1.454 — principais candidatos a virar módulos/componentes. O settings concentra formulários, teste de conexão, backup/restore e relatório de fluência num só arquivo.
 4. **BYOK limita adoção.** Ótimo para privacidade, mas todo novo usuário precisa configurar a própria chave antes de qualquer recurso de IA; não há onboarding guiado nem modo demo/trial. É escolha de produto, não bug, mas afeta quem chega.
@@ -26,10 +27,9 @@
 
 ## Prioridades sugeridas (por valor/custo)
 
-1. Workflow de CI com `npm test` + `lint` + `build` — barato e protege contra regressão.
-2. Um E2E feliz com Playwright (pode rodar só manualmente antes do deploy).
-3. Quebrar `settings/page.tsx` e `curriculum-data.ts` em módulos, sem pressa.
-4. Depois, a Etapa 5 (voz/pronúncia) ou — se o objetivo for atrair usuários — um fluxo de onboarding/demo.
+1. Manter o CI verde e adicionar um E2E feliz com Playwright (pode rodar só manualmente antes do deploy).
+2. Quebrar `settings/page.tsx` e `curriculum-data.ts` em módulos, sem pressa.
+3. Depois, a Etapa 5 (voz/pronúncia) ou — se o objetivo for atrair usuários — um fluxo de onboarding/demo.
 
 ## Ressalva
 
