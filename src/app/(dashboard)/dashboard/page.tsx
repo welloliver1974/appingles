@@ -54,31 +54,41 @@ export default function DashboardPage() {
 
   const [radarData, setRadarData] = useState<SkillRadarData>(EMPTY_SKILL_RADAR);
 
-  const challenge = useMemo(() => getDailyChallenge(level), [level]);
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const challenge = useMemo(
+    () => (isClient ? getDailyChallenge(level) : null),
+    [isClient, level]
+  );
   const [claimedDate, setClaimedDate] = useState<string | null>(null);
   const [claimPending, setClaimPending] = useState(false);
   const handleRate = async (item: VocabularyItem, rating: number) => {
     const updated = await saveVocabularyReview(item, rating);
     setSrsItems((previous) => previous.map((entry) => entry.id === item.id ? updated : entry));
   };
-  const isChallengeDone = claimedDate === challenge.dateKey;
+  const isChallengeDone = !!challenge && claimedDate === challenge.dateKey;
 
   useEffect(() => {
+    if (!challenge) return;
+    const challengeDateKey = challenge.dateKey;
     let active = true;
     async function loadClaim() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
       const { data } = await supabase.from("learning_reward_claims").select("reward_key")
-        .eq("user_id", user.id).eq("reward_key", `daily:${challenge.dateKey}`).maybeSingle();
-      if (active && data) setClaimedDate(challenge.dateKey);
+        .eq("user_id", user.id).eq("reward_key", `daily:${challengeDateKey}`).maybeSingle();
+      if (active && data) setClaimedDate(challengeDateKey);
     }
     void loadClaim().catch(() => {});
     return () => { active = false; };
-  }, [challenge.dateKey]);
+  }, [challenge]);
 
   const handleCompleteChallenge = async () => {
-    if (isChallengeDone || claimPending) return;
+    if (!challenge || isChallengeDone || claimPending) return;
     setClaimPending(true);
     try {
       const result = await claimLearningReward("daily", challenge.dateKey);
@@ -168,11 +178,6 @@ export default function DashboardPage() {
   }, []);
 
   // Compute current week calendar days on the client to avoid SSR/client timezone mismatch
-  const isClient = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
   const weekDays = useMemo(() => {
     const dayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
     if (!isClient) {
@@ -220,6 +225,15 @@ export default function DashboardPage() {
 
       {/* Daily Challenge Card (Desafio do Dia) */}
       <div className="p-5 sm:p-7 rounded-3xl bg-[#0d0d14] border border-amber-500/40 shadow-2xl shadow-amber-500/10 space-y-4">
+        {!challenge ? (
+          <div className="flex items-center gap-3 text-xs text-zinc-400">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
+              <Target className="w-6 h-6" />
+            </div>
+            <span>Carregando desafio do dia...</span>
+          </div>
+        ) : (
+          <>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/20 shrink-0">
@@ -298,6 +312,8 @@ export default function DashboardPage() {
             </button>
           )}
         </div>
+          </>
+        )}
       </div>
 
       {/* Main Adaptive Mission Card */}

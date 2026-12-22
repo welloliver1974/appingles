@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import {
   CheckCircle2,
@@ -70,10 +71,16 @@ export function SessionReportModal({
   durationMinutes,
   userName,
 }: SessionReportModalProps) {
+  const router = useRouter();
   const [savedWords, setSavedWords] = useState<Record<string, boolean>>({});
   const dialogRef = useDialogFocus(isOpen && !!report, onClose);
 
   if (!isOpen || !report) return null;
+
+  const handleReturnToDashboard = () => {
+    onClose();
+    router.push("/dashboard");
+  };
 
   const handleSaveWord = (word: string) => {
     setSavedWords((prev) => ({ ...prev, [word]: true }));
@@ -300,7 +307,7 @@ export function SessionReportModal({
 
         {/* Footer Action */}
         <div className="pt-4 border-t border-white/10 flex justify-end">
-          <Button variant="gold" onClick={onClose} className="w-full sm:w-auto">
+          <Button variant="gold" onClick={handleReturnToDashboard} className="w-full sm:w-auto">
             <span>Concluir e Voltar ao Painel</span>
             <ArrowRight className="w-4 h-4 ml-1" />
           </Button>
