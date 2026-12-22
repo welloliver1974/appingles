@@ -4,7 +4,7 @@
 > 1. Rode `git status -sb` antes de editar.
 > 2. Leia `AGENTS.md` e a documentação relevante do Next.js em `node_modules/next/dist/docs/` antes de alterar código.
 > 3. Consulte `RETOMADA_PROJETO.md` se precisar do histórico P0–P4.
-> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 3 — P5: metas semanais**).
+> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 4 — Backlog / P6: exercícios personalizados**).
 
 ## Estado atual
 
@@ -13,8 +13,8 @@
 - P0 a P4 implementados e publicados. O código P4 está no commit `88b62ea` e o registro de publicação no `9256e31`.
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
-- Etapa 1, Etapa 2 e código do P5 (Etapa 3) concluídos. `npm test` passou com **37/37 testes**.
-- A migração aditiva `supabase/migrations/202612220001_weekly_goals.sql` foi criada no repositório e aguarda confirmação do projeto Supabase para ser aplicada. Até lá, o painel usa metas padrão (2 lições, 2 avaliações, 10 palavras) com fallback seguro.
+- Etapa 1, Etapa 2 e **P5 (Etapa 3)** concluídos e validados em produção (`https://app-ingles-sable.vercel.app`, deploy `dpl_HXmSCpAs2NTVpw4NJYVP8MsRnbWR`). `npm test` passou com **37/37 testes**.
+- A migração aditiva `supabase/migrations/202612220001_weekly_goals.sql` foi aplicada pelo usuário no Supabase App Ingles e validada via interface (edição, persistência após reload e restauração).
 - Fluxo real com provedor de IA validado ponta a ponta (`/settings` com Groq `openai/gpt-oss-120b` → `/talk` streaming + `/api/ai/evaluate` → `SessionReportModal` → `practice_assessments` → `/dashboard` P4 + Radar → `/progress` Radar + Diagnóstico).
 - Consulte `RETOMADA_PROJETO.md`, `PLANO_ESTUDOS_P4.md` e `MONITORAMENTO_P3.md` para os detalhes. O alerta agendado verifica disponibilidade pelo GitHub Actions. Entrega de e-mail depende das preferências da conta responsável pelo agendamento.
 
@@ -40,18 +40,18 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
   - `getDailyChallenge(level)` em `/dashboard` agora roda apenas no cliente via `isClient` (`useSyncExternalStore`) para eliminar o mismatch de hidratação `#418` na virada de dia UTC vs fuso local.
   - Botão `"Concluir e Voltar ao Painel"` no `SessionReportModal` agora fecha o modal e navega para `/dashboard` via `useRouter()`.
 
-### Etapa 3 — P5: metas semanais (código implementado; migração pendente de aplicação)
+### Etapa 3 — Concluída: P5 — metas semanais
 
-- **Implementado:**
+- **Implementado e publicado em produção (`1d3c566`):**
   - `src/lib/weekly-goals.ts`: `DEFAULT_WEEKLY_GOALS`, `WEEKLY_GOAL_LIMITS`, `validateWeeklyGoals`, `normalizeWeeklyGoalsRow`, `getWeekBounds`, `isWithinWeek` e `buildWeeklyReport` (conta lições finalizadas, conversas avaliadas e palavras distintas com última revisão na semana; calcula `scoreDelta` somente com ≥ 2 avaliações comparáveis; não atribui notas a escuta/leitura/escrita sem medição).
-  - `src/components/dashboard/WeeklyGoalsCard.tsx`: componente reutilizável em `/dashboard` (`compact`) e `/progress` (relatório completo), usando `useSyncExternalStore` para evitar mismatch de fuso horário entre SSR e cliente. Inclui editor de metas por usuário com fallback seguro caso a tabela `weekly_goals` ainda não exista.
-  - `supabase/migrations/202612220001_weekly_goals.sql`: migração aditiva com tabela `weekly_goals`, RLS por usuário e função `restore_learning_backup_with_weekly_goals(p_backup jsonb)` compatível com backups antigos.
+  - `src/components/dashboard/WeeklyGoalsCard.tsx`: componente reutilizável em `/dashboard` (`compact`) e `/progress` (relatório completo), usando `useSyncExternalStore` para evitar mismatch de fuso horário entre SSR e cliente. Inclui editor de metas por usuário.
+  - `supabase/migrations/202612220001_weekly_goals.sql`: aplicada pelo usuário no Supabase App Ingles (`weekly_goals` com RLS por usuário e `restore_learning_backup_with_weekly_goals`).
   - `src/lib/learning-backup.ts`: normaliza e valida `weeklyGoals` opcional mantendo compatibilidade com backups `1.0.0` e `2.0.0`.
   - Testes em `scripts/test-weekly-goals.cjs` e caso de `weeklyGoals` em `scripts/test-backup.cjs` (`npm test` 37/37).
-- **Pendente para finalizar 100% do P5 em produção:**
-  1. Confirmar o projeto Supabase correto e aplicar `supabase/migrations/202612220001_weekly_goals.sql`.
-  2. Testar edição/persistência de `weekly_goals`, isolamento RLS entre usuários e restauração transacional com `ROLLBACK`.
-  3. Opcionalmente atualizar `src/app/api/learning-backup/route.ts` para exportar/restaurar usando `restore_learning_backup_with_weekly_goals` após a migração aplicada.
+- **Validado em produção (`https://app-ingles-sable.vercel.app`):**
+  - `/dashboard`: **zero erros no console** (erro de hidratação `#418` resolvido), Plano Diário P4 intacto e card compacto `Metas semanais · 21/12 – 27/12` com contagens reais (`0/2 lições`, `2/2 avaliações`, `0/10 palavras`), foco recomendado e variação de notas (`Geral +1.0`, `Speaking +1.0`, `Vocabulary +1.0`, `Grammar +1.0`).
+  - `/progress`: relatório completo idêntico ao `/dashboard`; edição de metas (`2 → 3`), salvamento (`"Metas semanais salvas!"`), persistência após reload e restauração (`3 → 2`) confirmados no Supabase com zero erros no console.
+- **Opcional (próximo refinamento de backup):** atualizar `src/app/api/learning-backup/route.ts` para exportar/restaurar usando `restore_learning_backup_with_weekly_goals`.
 
 ### Etapa 4 — Backlog de produto (pós-P5)
 
