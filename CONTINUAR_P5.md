@@ -51,7 +51,7 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
 - **Validado em produção (`https://app-ingles-sable.vercel.app`):**
   - `/dashboard`: **zero erros no console** (erro de hidratação `#418` resolvido), Plano Diário P4 intacto e card compacto `Metas semanais · 21/12 – 27/12` com contagens reais (`0/2 lições`, `2/2 avaliações`, `0/10 palavras`), foco recomendado e variação de notas (`Geral +1.0`, `Speaking +1.0`, `Vocabulary +1.0`, `Grammar +1.0`).
   - `/progress`: relatório completo idêntico ao `/dashboard`; edição de metas (`2 → 3`), salvamento (`"Metas semanais salvas!"`), persistência após reload e restauração (`3 → 2`) confirmados no Supabase com zero erros no console.
-- **Opcional (próximo refinamento de backup):** atualizar `src/app/api/learning-backup/route.ts` para exportar/restaurar usando `restore_learning_backup_with_weekly_goals`.
+- **Backup integrado:** `src/app/api/learning-backup/route.ts` agora exporta `weeklyGoals` e restaura usando `restore_learning_backup_with_weekly_goals`.
 
 ### Etapa 4 — Backlog de produto (pós-P5)
 
