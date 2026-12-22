@@ -4,7 +4,7 @@
 > 1. Rode `git status -sb` antes de editar.
 > 2. Leia `AGENTS.md` e a documentação relevante do Next.js em `node_modules/next/dist/docs/` antes de alterar código.
 > 3. Consulte `RETOMADA_PROJETO.md` se precisar do histórico P0–P4.
-> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 2 — ou Etapa 3/P5 se preferir ir direto para metas semanais**).
+> 4. Confirme com o usuário por qual etapa começar (**padrão sugerido: Etapa 3 — P5: metas semanais**).
 
 ## Estado atual
 
@@ -13,8 +13,8 @@
 - P0 a P4 implementados e publicados. O código P4 está no commit `88b62ea` e o registro de publicação no `9256e31`.
 - A migração `supabase/migrations/202612210001_practice_assessments.sql` foi aplicada no projeto Supabase App Ingles. A tabela, RLS, políticas e função de restauração foram conferidas.
 - P4 validado com painel autenticado, seleção de tempo, link de lição e exportação. Inserção de notas, isolamento RLS e restauração sem duplicação passaram em transação com `ROLLBACK`. Nenhum registro de teste foi mantido.
-- A chamada real ao provedor de IA e o painel com histórico preenchido ainda não foram validados em uma conta de teste. O teste transacional não cobre a chamada ao provedor.
-- `npm test` passou com **31/31 testes** na última verificação (Etapa 1 concluída: `npx tsc --noEmit`, `npm run lint` e `npm run build` também passaram).
+- Etapa 1 e Etapa 2 concluídas e validadas em produção (`https://app-ingles-sable.vercel.app`, commit `a5e6480`). `npm test` passou com **31/31 testes**.
+- Fluxo real com provedor de IA validado ponta a ponta (`/settings` com Groq `openai/gpt-oss-120b` → `/talk` streaming + `/api/ai/evaluate` → `SessionReportModal` → `practice_assessments` → `/dashboard` P4 + Radar → `/progress` Radar + Diagnóstico).
 - Consulte `RETOMADA_PROJETO.md`, `PLANO_ESTUDOS_P4.md` e `MONITORAMENTO_P3.md` para os detalhes. O alerta agendado verifica disponibilidade pelo GitHub Actions. Entrega de e-mail depende das preferências da conta responsável pelo agendamento.
 
 ## Próxima sessão — Prioridades na ordem sugerida
@@ -28,12 +28,16 @@ Diagnóstico resumido do produto: o app já tem excelente base técnica (BYOK mu
 - Removidos fallbacks pessoais/fictícios (`"Welld"`, `1240`, `1420`, `streakDays = 5` e radar fixo) em `/dashboard`, `/learn`, `/progress`, `/settings`, `/talk`, `Header.tsx`, `VoiceOrb.tsx` e `SessionReportModal.tsx`.
 - Adicionados testes unitários em `scripts/test-skill-radar.cjs` (`npm test` 31/31).
 
-### Etapa 2 — Validação ponta a ponta com provedor de IA real
+### Etapa 2 — Concluída: validação ponta a ponta com provedor de IA real
 
-- Em uma conta de teste com provedor configurado em `/settings`, percorrer o fluxo completo:
-  `/settings` (provedor ativo) → `/talk` (conversa + avaliação CEFR via `/api/ai/evaluate`) → persistência em `practice_assessments` → exibição real em `/dashboard` e `/progress`.
-- Validar também a recomendação visual do plano diário P4 com histórico preenchido.
-- **Segurança:** nunca registrar chaves de API, prompts privados ou transcrições de alunos em logs ou documentação.
+- **Validado em produção (`https://app-ingles-sable.vercel.app`):**
+  - `/settings`: provedor Groq (`openai/gpt-oss-120b`) com teste de conexão HTTP 200 (273ms).
+  - `/talk`: chat em streaming HTTP 200, avaliação pós-sessão (`/api/ai/evaluate`, `maxTokens: 2500`) retornando HTTP 200, persistência em `practice_assessments` e abertura do `SessionReportModal` alinhado ao schema da API (notas em `%`, pontos fortes, melhorias, correções e vocabulário).
+  - `/dashboard`: Plano Diário P4 exibiu `Última avaliação 8.5/10 · variação 1.0` e sugestões atualizadas; Radar exibiu médias reais (`Speaking 75%`, `Vocabulary 85%`, `Grammar 80%`) e `—` para habilidades sem medição.
+  - `/progress`: Radar idêntico ao `/dashboard`, Diagnóstico Pedagógico destacando `Speaking (Foco Atual)` e zero erros no console.
+- **Pendências menores observadas (opcional corrigir antes/durante P5):**
+  - `/dashboard` ainda registra `Minified React error #418` no console em virada de dia UTC vs fuso local (provável `getDailyChallenge(level)` com `new Date()` durante SSR).
+  - Botão `"Concluir e Voltar ao Painel"` no `SessionReportModal` fecha o modal permanecendo em `/talk` em vez de navegar para `/dashboard`.
 
 ### Etapa 3 — P5: metas semanais
 
